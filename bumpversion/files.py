@@ -5,6 +5,7 @@ import re
 from copy import deepcopy
 from difflib import context_diff
 from pathlib import Path
+from string import Formatter
 from typing import Dict, List, MutableMapping, Optional, Tuple
 
 from bumpversion.config import DEFAULTS as DEFAULT_CONFIG
@@ -16,6 +17,11 @@ from bumpversion.versioning.models import Version, VersionComponentSpec
 from bumpversion.versioning.version_config import VersionConfig
 
 logger = get_indented_logger(__name__)
+
+
+def references_version(pattern: str, prefix: str) -> bool:
+    """Does the pattern contain a version field with the prefix (`current_` or `new_`), ex. `{current_major}`?"""
+    return any(field and field.startswith(prefix) for _, field, _, _ in Formatter().parse(pattern))
 
 
 def contains_pattern(search: re.Pattern, contents: str) -> bool:
@@ -263,19 +269,23 @@ class ConfiguredFile:
 
     def contains_version(self, current_version: Version, context: MutableMapping) -> bool:
         """
-        Does the file contain the current version, as the next bump would search for it?
+        Does the file contain the current version, as the last bump would have left it?
 
-        Nothing is changed. The search pattern is rendered exactly as `make_file_change` renders it.
+        Nothing is changed. A `search` pattern containing the current version is rendered exactly as
+        `make_file_change` renders it. A `search` without it (ex. `## Unreleased`) is consumed by the bump,
+        so the `replace` pattern rendered with the current version is looked for instead.
 
         Args:
             current_version: The version expected in the file
-            context: The context used for rendering the search pattern
+            context: The context used for rendering the patterns
 
         Returns:
-            True if the search pattern was found, False if it is missing but the file is configured to ignore that.
+            True if the pattern was found. False if the file could not be checked: the file or the version is
+            missing and that is ignored, or neither pattern contains the version.
 
         Raises:
             FileNotFoundError: if the file doesn't exist and missing files are not ignored
+            VersionNotFoundError: if the pattern isn't in the file and missing versions are not ignored
         """
         if not os.path.exists(self.file_change.filename):
             if self.file_change.ignore_missing_file:
@@ -285,8 +295,46 @@ class ConfiguredFile:
         context = {**context}
         context["current_version"] = self._get_serialized_version("current_version", current_version, context)
         context["new_version"] = context["current_version"]
-        search_for, raw_search_pattern = self.file_change.get_search_pattern(context)
+        if references_version(self.file_change.search, "current_"):
+            search_for, raw_search_pattern = self.file_change.get_search_pattern(context)
+        elif pattern := self._bumped_pattern(context):
+            search_for, raw_search_pattern = pattern
+        else:
+            logger.info(
+                "File %s: neither the search `%s` nor the replace `%s` contains the version, cannot check it",
+                self.file_change.filename,
+                self.file_change.search,
+                self.file_change.replace,
+            )
+            return False
         return self._contains_change_pattern(search_for, raw_search_pattern, current_version)
+
+    def _bumped_pattern(self, context: MutableMapping) -> Optional[Tuple[re.Pattern, str]]:
+        """
+        The `replace` pattern rendered with the current version as the new one, other fields matching anything.
+
+        Args:
+            context: The context with the current version as `new_version`
+
+        Returns:
+            The compiled pattern and its raw form, or None if `replace` has no version field
+            or is a regex replacement with backslashes (back-references cannot be rendered).
+        """
+        replace = self.file_change.replace
+        if not references_version(replace, "new_") or (self.file_change.regex and "\\" in replace):
+            return None
+        parts = []
+        for literal, field, spec, conversion in Formatter().parse(replace):
+            parts.append(re.escape(literal))
+            if field is None:
+                continue
+            if field.startswith("new_"):
+                rendered = f"{{{field}{'!' + conversion if conversion else ''}{':' + spec if spec else ''}}}"
+                parts.append(re.escape(rendered.format(**context)))
+            else:
+                parts.append(".*?")  # ex. the date of the bump
+        raw_pattern = "".join(parts)
+        return re.compile(raw_pattern, re.MULTILINE), raw_pattern
 
     def _get_serialized_version(self, context_key: str, version: Version, context: MutableMapping) -> str:
         """Get the serialized version."""

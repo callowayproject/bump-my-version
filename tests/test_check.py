@@ -3,8 +3,9 @@
 from pathlib import Path
 from textwrap import dedent
 
-from bumpversion.check import do_check, references_current_version
+from bumpversion.check import do_check
 from bumpversion.config import get_configuration
+from bumpversion.files import references_version
 from tests.conftest import inside_dir
 
 
@@ -37,7 +38,7 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems = do_check(get_configuration(config_file))
+            problems = do_check(get_configuration(config_file)).problems
 
         # Assert
         assert problems == []
@@ -51,7 +52,7 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            do_check(get_configuration(config_file))
+            do_check(get_configuration(config_file)).problems
 
         # Assert
         assert (tmp_path / "VERSION").read_text() == "1.2.3\n"
@@ -72,7 +73,7 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems = do_check(get_configuration(config_file))
+            problems = do_check(get_configuration(config_file)).problems
 
         # Assert
         assert len(problems) == 2
@@ -95,9 +96,9 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems_unreleased = do_check(get_configuration(config_file))
+            problems_unreleased = do_check(get_configuration(config_file)).problems
             (tmp_path / "CHANGELOG.md").write_text("## 1.2.3 (2026-10-05)\n")
-            problems_dated = do_check(get_configuration(config_file))
+            problems_dated = do_check(get_configuration(config_file)).problems
 
         # Assert
         assert len(problems_unreleased) == 1
@@ -114,10 +115,11 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems = do_check(get_configuration(config_file))
+            result = do_check(get_configuration(config_file))
 
         # Assert
-        assert problems == []
+        assert result.problems == []
+        assert result.unchecked_files == ["VERSION"]
 
     def test_reports_missing_file(self, tmp_path: Path):
         """A configured file that does not exist is a problem, unless it is allowed to be missing."""
@@ -131,13 +133,14 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems = do_check(get_configuration(config_file))
-            ignored_problems = do_check(get_configuration(ignoring_config_file))
+            problems = do_check(get_configuration(config_file)).problems
+            ignored = do_check(get_configuration(ignoring_config_file))
 
         # Assert
         assert len(problems) == 1
         assert "VERSION" in problems[0]
-        assert ignored_problems == []
+        assert ignored.problems == []
+        assert ignored.unchecked_files == ["VERSION"]
 
     def test_reports_stale_pep621_version(self, tmp_path: Path):
         """The PEP 621 `project.version`, which bump keeps in sync, must match too."""
@@ -147,7 +150,7 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems = do_check(get_configuration(config_file))
+            problems = do_check(get_configuration(config_file)).problems
 
         # Assert
         assert len(problems) == 1
@@ -161,8 +164,8 @@ class TestDoCheck:
         # Act
         with inside_dir(tmp_path):
             config = get_configuration(config_file)
-            matching = do_check(config, "v1.2.3")
-            mismatching = do_check(config, "v1.2.4")
+            matching = do_check(config, "v1.2.3").problems
+            mismatching = do_check(config, "v1.2.4").problems
 
         # Assert
         assert matching == []
@@ -177,23 +180,111 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            problems = do_check(get_configuration(config_file), "release-1.2.3")
+            problems = do_check(get_configuration(config_file), "release-1.2.3").problems
 
         # Assert
         assert problems == []
 
 
-class TestReferencesCurrentVersion:
-    """Tests for the references_current_version function."""
+    def test_release_tag_renders_version_components(self, tmp_path: Path):
+        """A `tag_name` made of version components and a custom serialization is rendered as `bump --tag` would."""
+        # Arrange
+        config_file = write_config(
+            tmp_path,
+            """
+            tag_name = "release/{new_major}.{new_minor}"
+            serialize = ["{major}.{minor}.{patch}"]
+            """,
+        )
+
+        # Act
+        with inside_dir(tmp_path):
+            problems = do_check(get_configuration(config_file), "release/1.2").problems
+
+        # Assert
+        assert problems == []
+
+
+class TestVersionLessSearch:
+    """A `search` without the current version is consumed by the bump, so the rendered `replace` is required."""
+
+    CHANGELOG = """
+        [[tool.bumpversion.files]]
+        filename = "CHANGELOG.md"
+        search = "## Unreleased"
+        replace = "## {new_version} ({now:%Y-%m-%d})"
+        """
+
+    def test_unbumped_changelog_is_reported(self, tmp_path: Path):
+        """A changelog still holding `## Unreleased` instead of the current version is a problem."""
+        # Arrange
+        (tmp_path / "CHANGELOG.md").write_text("## Unreleased\n- fix\n\n## 1.2.2 (2026-09-01)\n")
+        config_file = write_config(tmp_path, self.CHANGELOG)
+
+        # Act
+        with inside_dir(tmp_path):
+            problems = do_check(get_configuration(config_file)).problems
+
+        # Assert
+        assert len(problems) == 1
+        assert "CHANGELOG.md" in problems[0]
+
+    def test_bumped_changelog_passes_whatever_the_date(self, tmp_path: Path):
+        """Fields other than the version, like the date of the bump, match anything."""
+        # Arrange
+        (tmp_path / "CHANGELOG.md").write_text("## Unreleased\n\n## 1.2.3 (2020-01-31)\n- fix\n")
+        config_file = write_config(tmp_path, self.CHANGELOG)
+
+        # Act
+        with inside_dir(tmp_path):
+            result = do_check(get_configuration(config_file))
+
+        # Assert
+        assert result.problems == []
+        assert result.unchecked_files == []
+
+    def test_patterns_without_any_version_cannot_be_checked(self, tmp_path: Path):
+        """Neither `search` nor `replace` holding the version, or a regex back-reference, leaves the file unchecked."""
+        # Arrange
+        (tmp_path / "CHANGELOG.md").write_text("## Unreleased\n")
+        config_file = write_config(
+            tmp_path,
+            """
+            [[tool.bumpversion.files]]
+            filename = "CHANGELOG.md"
+            search = "## Unreleased"
+            replace = "## Released"
+
+            [[tool.bumpversion.files]]
+            filename = "CHANGELOG.md"
+            search = "^## Unreleased"
+            replace = "\\\\g<0> {new_version}"
+            regex = true
+            """,
+        )
+
+        # Act
+        with inside_dir(tmp_path):
+            result = do_check(get_configuration(config_file))
+
+        # Assert
+        assert result.problems == []
+        assert result.unchecked_files == ["CHANGELOG.md", "CHANGELOG.md"]
+
+
+class TestReferencesVersion:
+    """Tests for the references_version function."""
 
     def test_detects_the_version_and_its_components(self):
         """The current version, or any of its components, counts."""
-        assert references_current_version("{current_version}")
-        assert references_current_version("version = {current_major}.{current_minor}")
-        assert references_current_version("^## {current_version} \\(\\d{{4}}\\)")
+        assert references_version("{current_version}", "current_")
+        assert references_version("version = {current_major}.{current_minor}", "current_")
+        assert references_version("^## {current_version} \\(\\d{{4}}\\)", "current_")
+        assert references_version("## {new_version} ({now:%Y})", "new_")
 
     def test_version_less_patterns(self):
-        """New version fields, escaped braces and plain text do not count."""
-        assert not references_current_version("## Unreleased")
-        assert not references_current_version("**unreleased**")
-        assert not references_current_version("{new_version} {{current_version}}")
+        """Other fields, escaped braces and plain text do not count."""
+        assert not references_version("## Unreleased", "current_")
+        assert not references_version("**unreleased**", "current_")
+        assert not references_version("{new_version} {{current_version}}", "current_")
+        assert not references_version("## {now:%Y-%m-%d}", "new_")
