@@ -10,7 +10,7 @@ from click.testing import CliRunner, Result
 
 from bumpversion import bump, cli
 from bumpversion.config import get_configuration
-from bumpversion.exceptions import ConfigurationError, VersionNotFoundError
+from bumpversion.exceptions import BadInputError, ConfigurationError, VersionNotFoundError
 from bumpversion.files import ConfiguredFile
 from bumpversion.scm.git import Git
 from bumpversion.scm.models import SCMConfig, SCMInfo
@@ -67,6 +67,31 @@ class TestGetNextVersion:
         # Act/Assert
         with pytest.raises(ConfigurationError):
             bump.get_next_version(current_version, conf, version_part, new_version)
+
+    @pytest.mark.parametrize(
+        ["version_part", "to_value"],
+        [
+            pytest.param("pre_l", None, id="increment-past-last-value"),
+            pytest.param("pre_l", "zzz", id="to-value-not-in-values"),
+            pytest.param("patch", "abc", id="to-value-not-numeric"),
+        ],
+    )
+    def test_invalid_part_value_raises_bad_input_error(self, version_part: str, to_value):
+        """A part that can't take its next value raises a BumpVersionError, so the CLI reports it cleanly."""
+        conf, _, current_version = get_config_data(
+            {
+                "current_version": "1.0.0",
+                "parse": r"(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)((?P<pre_l>a|b|rc)(?P<pre_n>\d+))?",
+                "serialize": ["{major}.{minor}.{patch}{pre_l}{pre_n}", "{major}.{minor}.{patch}"],
+                "parts": {"pre_l": {"values": ["a", "b", "rc", "final"], "optional_value": "final"}},
+            }
+        )
+
+        with pytest.raises(BadInputError) as exc_info:
+            bump.get_next_version(current_version, conf, version_part, None, to_value)
+
+        assert isinstance(exc_info.value.__cause__, ValueError)
+        assert exc_info.value.message == str(exc_info.value.__cause__)
 
 
 class TestDoBump:
