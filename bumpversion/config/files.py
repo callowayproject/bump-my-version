@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import configparser
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, MutableMapping, Optional, Union
 
@@ -151,7 +152,11 @@ def read_config_file(config_file: Optional[Pathlike] = None) -> Dict[str, Any]:
 
     if config_path.suffix == ".cfg":
         print_warning("The .cfg file format is deprecated. Please use .toml instead.")
-        return read_ini_file(config_path)
+        try:
+            return read_ini_file(config_path)
+        except configparser.Error as exc:
+            reason = " ".join(str(exc).split())  # configparser messages span several lines
+            raise ConfigurationError(f"Unable to parse the configuration file {config_path}: {reason}") from exc
     elif config_path.suffix == ".toml":
         return read_toml_file(config_path)
     else:
@@ -178,7 +183,16 @@ def read_toml_file(file_path: Path) -> Dict[str, Any]:
     except TOMLKitError as exc:
         raise ConfigurationError(f"Unable to parse the configuration file {file_path}: {exc}") from exc
 
-    return toml_data.get("tool", {}).get("bumpversion", {})
+    tool = toml_data.get("tool", {})
+    if not isinstance(tool, dict):
+        raise ConfigurationError(f"Unable to read the configuration file {file_path}: 'tool' is not a table.")
+    section = tool.get("bumpversion", {})
+    if not isinstance(section, dict):
+        raise ConfigurationError(
+            f"Unable to read the configuration file {file_path}: 'tool.bumpversion' is not a table."
+        )
+
+    return section
 
 
 def update_config_file(
