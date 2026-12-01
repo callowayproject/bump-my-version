@@ -176,6 +176,29 @@ def test_update_ini_config_file_uses_most_common_line_ending(
     assert cfg_path.read_bytes() == expected.encode("utf-8")
 
 
+@pytest.mark.parametrize(
+    ["config_version", "current_version", "new_version", "expected_version"],
+    [
+        param("1.2.3+build.4", "1.2.3+build.4", "1.2.3+build.5", "1.2.3+build.5", id="plus-sign-is-literal"),
+        param("2.0.0", "1.2.3+build.4", "1.2.3+build.5", "2.0.0", id="other-version-is-left-alone"),
+    ],
+)
+def test_update_ini_config_file_matches_current_version_literally(
+    tmp_path: Path, config_version: str, current_version: str, new_version: str, expected_version: str
+) -> None:
+    """Regex characters in the current version, like `+`, match only themselves."""
+    # Arrange
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    cfg_path.write_text(f"[bumpversion]\ncurrent_version = {config_version}\ncommit = True\n", encoding="utf-8")
+
+    # Act
+    update_ini_config_file(cfg_path, current_version, new_version)
+
+    # Assert
+    expected = f"[bumpversion]\ncurrent_version = {expected_version}\ncommit = True\n"
+    assert cfg_path.read_text(encoding="utf-8") == expected
+
+
 def test_file_keyword_with_suffix_is_accepted(tmp_path: Path, cfg_file: str, cfg_file_keyword: str):
     cfg_file_path = tmp_path / cfg_file
     cfg_file_path.write_text(
