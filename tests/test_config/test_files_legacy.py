@@ -123,6 +123,18 @@ def test_update_ini_config_file(tmp_path: Path, cfg_file_name: str, fixtures_pat
     assert "".join(difference) == expected_diff
 
 
+@pytest.mark.parametrize("value", ["1.2.1", "1.2rc1", "1x2"])
+def test_update_ini_config_file_ignores_partial_match(tmp_path: Path, value: str) -> None:
+    """A value that merely starts with, or resembles, the current version is not replaced."""
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    content = f"[bumpversion]\ncurrent_version = {value}\n"
+    cfg_path.write_text(content, encoding="utf-8")
+
+    update_ini_config_file(cfg_path, "1.2", "1.2.1")
+
+    assert cfg_path.read_text(encoding="utf-8") == content
+
+
 @pytest.mark.parametrize("newline", [param("\n", id="LF"), param("\r\n", id="CRLF")])
 def test_update_ini_config_file_keeps_line_endings(tmp_path: Path, newline: str) -> None:
     """The config file keeps its line endings, whatever the platform's default line ending is."""

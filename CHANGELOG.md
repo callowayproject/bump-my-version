@@ -13,7 +13,7 @@
 - Keep regex replacement templates when regex is true. [b986b17](https://github.com/callowayproject/bump-my-version/commit/b986b1736d37ac0cbd9c6eb2889bf276e1e138bc)
 
   The replace text is written literally only when regex is false, so
-  backreferences like \\g<name> still expand with regex = true.
+  backreferences like `\g<name>` still expand with regex = true.
 
 ## 1.8.3 (2026-11-26)
 
