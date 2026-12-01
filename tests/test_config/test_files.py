@@ -9,7 +9,7 @@ from click.testing import CliRunner, Result
 from pytest import LogCaptureFixture, TempPathFactory, param
 
 import bumpversion.config.utils
-from bumpversion import config
+from bumpversion import config, cli
 from bumpversion.config.files import CONFIG_FILE_SEARCH_ORDER, find_config_file
 from bumpversion.context import get_context
 from tests.conftest import get_config_data, inside_dir
@@ -31,6 +31,12 @@ class TestFindConfigFile:
             """If an explicit config file is passed, it should be returned."""
             cfg_file = tmp_path / "bump.toml"
             assert find_config_file(cfg_file) is None
+
+        def test_returns_a_malformed_file_instead_of_treating_it_as_absent(self, tmp_path: Path) -> None:
+            """A malformed explicit file is returned so reading it can report the parse error."""
+            cfg_file = tmp_path / "bump.toml"
+            cfg_file.write_text("this is [not toml", encoding="utf-8")
+            assert find_config_file(cfg_file) == cfg_file
 
     class TestWhenNoExplicitConfigFileIsPassed:
         """Tests for when no explicit config file is passed."""
@@ -162,6 +168,57 @@ class TestReadConfigFile:
             with inside_dir(tmp_path):
                 assert config.read_config_file(cfg_file) == {}
             assert "Unknown config file suffix" in caplog.text
+
+        def test_raises_configuration_error_for_malformed_toml(self, tmp_path: Path) -> None:
+            """A malformed TOML file is reported with its path instead of being treated as absent."""
+            cfg_file = tmp_path / "bump.toml"
+            cfg_file.write_text("this is [not toml", encoding="utf-8")
+            with pytest.raises(config.ConfigurationError) as excinfo:
+                config.read_config_file(cfg_file)
+            assert str(cfg_file) in str(excinfo.value)
+
+        def test_reports_a_malformed_file_instead_of_a_missing_version(self, tmp_path: Path, runner) -> None:
+            """The CLI reports the parse error rather than "Unable to determine the current version"."""
+            cfg_file = tmp_path / "bump.toml"
+            cfg_file.write_text("this is [not toml", encoding="utf-8")
+            with inside_dir(tmp_path):
+                result: Result = runner.invoke(cli.cli, ["show", "current_version", "--config-file", str(cfg_file)])
+            assert result.exit_code == 2
+            assert "Unable to parse the configuration file" in result.output
+            assert "Unable to determine the current version" not in result.output
+
+        @pytest.mark.parametrize(
+            ["filename", "contents"],
+            [
+                param("bump.cfg", "not an ini file\n", id="cfg-without-section-header"),
+                param("bump.cfg", "[bumpversion]\n[bumpversion]\n", id="cfg-duplicate-section"),
+                param("setup.cfg", "[bumpversion]\nmessage = 50%\n", id="cfg-bad-interpolation"),
+                param("bump.toml", "tool = 1\n", id="toml-tool-not-a-table"),
+                param("bump.toml", "[tool]\nbumpversion = 1\n", id="toml-bumpversion-not-a-table"),
+            ],
+        )
+        @pytest.mark.parametrize(
+            "command",
+            [
+                param(["show", "current_version"], id="show"),
+                param(["bump", "patch", "--current-version", "1.0.0", "--allow-dirty"], id="bump"),
+            ],
+        )
+        def test_reports_an_unusable_file_without_a_traceback(
+            self, tmp_path: Path, runner: CliRunner, command: list, filename: str, contents: str
+        ) -> None:
+            """A file that cannot be used is reported as a configuration error naming the file."""
+            cfg_file = tmp_path / filename
+            cfg_file.write_text(contents, encoding="utf-8")
+            with pytest.raises(config.ConfigurationError) as excinfo:
+                config.read_config_file(cfg_file)
+            assert str(cfg_file) in excinfo.value.message
+            assert "\n" not in excinfo.value.message
+
+            with inside_dir(tmp_path):
+                result: Result = runner.invoke(cli.cli, [*command, "--config-file", filename])
+            assert result.exit_code == 2
+            assert filename in result.output
 
     class TestWhenNoConfigFileIsPassed:
         """Tests for when no explicit config file is passed."""
