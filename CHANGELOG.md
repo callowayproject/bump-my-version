@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.5 (2026-12-01)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.4...1.8.5)
+
+### Fixes
+
+- Fix pyproject.toml version written twice when the new version starts with the old. [9b31d17](https://github.com/callowayproject/bump-my-version/commit/9b31d1755c1239e42119b092726ccbbede2db3b4)
+
+### Other
+
+- Format regex backreference in changelog. [018cdb8](https://github.com/callowayproject/bump-my-version/commit/018cdb80a4e405d3832eeff9c973ed24979cc843)
+
+- Stop the config file update from doubling a version. [a48b8b4](https://github.com/callowayproject/bump-my-version/commit/a48b8b43d38cfd66974eab4388807a43dca11868)
+
+  Cover the cases left after #471: a mismatched project.version, a global regex replace with backreferences, and the legacy .cfg prefix match.
+
 ## 1.8.4 (2026-11-26)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.3...1.8.4)
