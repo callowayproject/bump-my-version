@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.6 (2026-12-01)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.5...1.8.6)
+
+### Fixes
+
+- Fix the .cfg update for a current version with regex characters. [eb6ea2a](https://github.com/callowayproject/bump-my-version/commit/eb6ea2ad2444383b76391a5639a2b5c7a5bcf919)
+
 ## 1.8.5 (2026-12-01)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.4...1.8.5)
