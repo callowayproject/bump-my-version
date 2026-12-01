@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Dict, MutableMapping, Optional, Union
 
 from bumpversion.config.files_legacy import read_ini_file
 from bumpversion.config.models import PEP621Info
+from bumpversion.exceptions import ConfigurationError
 from bumpversion.ui import get_indented_logger, print_warning
 from bumpversion.utils import find_repo_root
 
@@ -78,16 +79,20 @@ def find_config_file(explicit_file: Optional[Pathlike] = None) -> Union[Path, No
         The configuration file path
     """
     if explicit_file:
-        search_paths = [Path(explicit_file)]
-    else:
-        cwd = Path.cwd()
-        repo_root = find_repo_root(cwd)
-        # Inside a repo, walk up to the repo root; otherwise only look in the cwd.
-        dirs = [cwd]
-        if repo_root:
-            resolved = cwd.resolve()
-            dirs = [resolved, *resolved.parents][: len(resolved.parts) - len(repo_root.parts) + 1]
-        search_paths = [d / name for d in dirs for name in CONFIG_FILE_SEARCH_ORDER]
+        # An explicitly given file is not a discovery candidate. Return it even when its contents
+        # cannot be parsed, so reading it can report the real problem instead of silently falling
+        # back to the defaults and later failing with "Unable to determine the current version.".
+        explicit_path = Path(explicit_file)
+        return explicit_path if explicit_path.exists() else None
+
+    cwd = Path.cwd()
+    repo_root = find_repo_root(cwd)
+    # Inside a repo, walk up to the repo root; otherwise only look in the cwd.
+    dirs = [cwd]
+    if repo_root:
+        resolved = cwd.resolve()
+        dirs = [resolved, *resolved.parents][: len(resolved.parts) - len(repo_root.parts) + 1]
+    search_paths = [d / name for d in dirs for name in CONFIG_FILE_SEARCH_ORDER]
     existing = [f for f in search_paths if f.exists()]
     match = next((f for f in existing if _has_bumpversion_config(f)), None)
     # A bare pyproject.toml with a static PEP 621 version is the last resort
@@ -165,9 +170,13 @@ def read_toml_file(file_path: Path) -> Dict[str, Any]:
         dict: A dictionary of the `bumpversion` section.
     """
     import tomlkit
+    from tomlkit.exceptions import TOMLKitError
 
     # Load the TOML file
-    toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
+    try:
+        toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
+    except TOMLKitError as exc:
+        raise ConfigurationError(f"Unable to parse the configuration file {file_path}: {exc}") from exc
 
     return toml_data.get("tool", {}).get("bumpversion", {})
 
