@@ -99,7 +99,7 @@ def update_ini_config_file(
         dry_run: True if the update should be a dry run.
     """
     cfg_current_version_regex = re.compile(
-        f"(?P<section_prefix>\\[bumpversion]\n[^[]*current_version\\s*=\\s*)(?P<version>{current_version})",
+        f"(?P<section_prefix>\\[bumpversion]\n[^[]*current_version\\s*=\\s*)(?P<version>{re.escape(current_version)})",
         re.MULTILINE,
     )
 
