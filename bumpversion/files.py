@@ -419,7 +419,9 @@ class DataFileUpdater:
         replace_with = self.file_change.replace.format(**new_context)
         if self.path.suffix == ".toml":
             try:
-                self._update_toml_file(search_for, raw_search_pattern, replace_with, dry_run)
+                self._update_toml_file(
+                    search_for, raw_search_pattern, replace_with, new_context["new_version"], dry_run
+                )
             except KeyError as e:
                 if self.file_change.ignore_missing_file or self.file_change.ignore_missing_version:
                     pass
@@ -431,6 +433,7 @@ class DataFileUpdater:
         search_for: re.Pattern,
         raw_search_pattern: str,
         replace_with: str,
+        new_version: str,
         dry_run: bool = False,
     ) -> None:
         """Update a TOML file."""
@@ -442,7 +445,8 @@ class DataFileUpdater:
 
         # A `files` entry for this file may have written the new value already;
         # searching again would find the old version inside it (1.2 in 1.2.1).
-        if value_before == replace_with:
+        # `replace_with` still holds any regex backreferences, so compare the new version too.
+        if value_before in (replace_with, new_version):
             return
 
         if not contains_pattern(search_for, value_before) and not self.file_change.ignore_missing_version:
