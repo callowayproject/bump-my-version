@@ -120,18 +120,18 @@ def set_nested_value(d: dict, value: Any, path: str) -> None:
         KeyError: If a key in the path does not exist.
     """
     keys = path.split(".")
-    last_element = keys[-1]
     current_element = d
 
-    for i, key in enumerate(keys):
-        if key == last_element:
-            current_element[key] = value
-        elif key not in current_element:
-            raise KeyError(f"Key '{key}' not found at '{'.'.join(keys[: keys.index(key)])}'")
-        elif not isinstance(current_element[key], dict):
+    # Walk to the parent of the last key by position, so a key name repeated in the path
+    # (e.g. `tool.docs.version.version`) doesn't set the value at the earlier key.
+    for i, key in enumerate(keys[:-1]):
+        if key not in current_element:
+            raise KeyError(f"Key '{key}' not found at '{'.'.join(keys[:i])}'")
+        if not isinstance(current_element[key], dict):
             raise ValueError(f"Path '{'.'.join(keys[: i + 1])}' does not lead to a dictionary.")
-        else:
-            current_element = current_element[key]
+        current_element = current_element[key]
+
+    current_element[keys[-1]] = value
 
 
 def format_and_raise_error(exc: Union[BaseException, subprocess.CalledProcessError]) -> None:
