@@ -6,11 +6,12 @@ from textwrap import dedent
 from unittest.mock import MagicMock, patch
 
 import pytest
+import tomlkit
 from click.testing import CliRunner, Result
 
 from bumpversion import bump, cli
 from bumpversion.config import get_configuration
-from bumpversion.exceptions import ConfigurationError, VersionNotFoundError
+from bumpversion.exceptions import BadInputError, ConfigurationError, VersionNotFoundError
 from bumpversion.files import ConfiguredFile
 from bumpversion.scm.git import Git
 from bumpversion.scm.models import SCMConfig, SCMInfo
@@ -67,6 +68,31 @@ class TestGetNextVersion:
         # Act/Assert
         with pytest.raises(ConfigurationError):
             bump.get_next_version(current_version, conf, version_part, new_version)
+
+    @pytest.mark.parametrize(
+        ["version_part", "to_value"],
+        [
+            pytest.param("pre_l", None, id="increment-past-last-value"),
+            pytest.param("pre_l", "zzz", id="to-value-not-in-values"),
+            pytest.param("patch", "abc", id="to-value-not-numeric"),
+        ],
+    )
+    def test_invalid_part_value_raises_bad_input_error(self, version_part: str, to_value):
+        """A part that can't take its next value raises a BumpVersionError, so the CLI reports it cleanly."""
+        conf, _, current_version = get_config_data(
+            {
+                "current_version": "1.0.0",
+                "parse": r"(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)((?P<pre_l>a|b|rc)(?P<pre_n>\d+))?",
+                "serialize": ["{major}.{minor}.{patch}{pre_l}{pre_n}", "{major}.{minor}.{patch}"],
+                "parts": {"pre_l": {"values": ["a", "b", "rc", "final"], "optional_value": "final"}},
+            }
+        )
+
+        with pytest.raises(BadInputError) as exc_info:
+            bump.get_next_version(current_version, conf, version_part, None, to_value)
+
+        assert isinstance(exc_info.value.__cause__, ValueError)
+        assert exc_info.value.message == str(exc_info.value.__cause__)
 
 
 class TestDoBump:
@@ -650,6 +676,26 @@ class TestPep621Fallback:
         assert 'version = "0.1.26.5"' in contents
         assert 'current_version = "0.2.0"' in contents
         assert "Not updating project.version" in caplog.text
+
+    def test_pep621_updated_when_serialization_uses_environment(self, tmp_path: Path, monkeypatch):
+        """project.version is updated when the serialized version changes between runs via env variables."""
+        monkeypatch.setenv("BUILD_NUMBER", "568")
+        config_path = tmp_path / "pyproject.toml"
+        config_path.write_text(
+            '[project]\nversion = "1.2.3.dev1+b567"\n[tool.bumpversion]\ncurrent_version = "1.2.3.dev1+b567"\n'
+            "parse = '(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)\\.dev(?P<pre_n>\\d+)'\n"
+            'serialize = ["{major}.{minor}.{patch}.dev{pre_n}+b{$BUILD_NUMBER}"]\nallow_dirty = true\n',
+            encoding="utf-8",
+        )
+
+        with inside_dir(tmp_path):
+            args = ["bump", "pre_n", "--no-regex", "--search", "1.2.3.dev1+b567"]
+            result: Result = CliRunner().invoke(cli.cli, args)
+
+        assert result.exit_code == 0, result.output
+        data = tomlkit.parse(config_path.read_text())
+        assert data["project"]["version"] == "1.2.3.dev2+b568"
+        assert data["tool"]["bumpversion"]["current_version"] == "1.2.3.dev2+b568"
 
     def test_dynamic_pep621_value_never_updated(self, tmp_path: Path, caplog):
         """Never update project.version if it is dynamic."""

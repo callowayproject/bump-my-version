@@ -535,6 +535,38 @@ class TestDataFileUpdater:
         # Assert
         assert tomlkit.parse(config_path.read_text())["tool"]["app"]["output"] == "C:\\build\\app-1.2.4"
 
+    def test_key_path_repeating_a_table_name_keeps_the_table(self, tmp_path: Path) -> None:
+        """A key path whose last key repeats an earlier table name only changes that key."""
+        # Arrange
+        config_path = tmp_path / "pyproject.toml"
+        config_path.write_text('[tool.docs.version]\nversion = "1.2.3"\nsource = "file"\n', encoding="utf-8")
+
+        overrides = {"current_version": "1.2.3"}
+        conf, version_config, current_version = get_config_data(overrides)
+        new_version = current_version.bump("patch")
+        datafile_config = FileChange(
+            filename=str(config_path),
+            key_path="tool.docs.version.version",
+            search=conf.search,
+            replace=conf.replace,
+            regex=conf.regex,
+            ignore_missing_version=conf.ignore_missing_version,
+            ignore_missing_file=conf.ignore_missing_files,
+            serialize=conf.serialize,
+            parse=conf.parse,
+        )
+
+        # Act
+        files.DataFileUpdater(datafile_config, version_config.part_configs).update_file(
+            current_version, new_version, get_context(conf)
+        )
+
+        # Assert
+        assert tomlkit.parse(config_path.read_text())["tool"]["docs"]["version"] == {
+            "version": "1.2.4",
+            "source": "file",
+        }
+
     def test_update_file_does_not_modify_non_toml_files(self, tmp_path: Path) -> None:
         """A non-TOML file is not modified."""
         # Arrange

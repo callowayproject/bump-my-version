@@ -13,7 +13,7 @@ from bumpversion.config import Config
 from bumpversion.config.files import update_config_file
 from bumpversion.config.files_legacy import update_ini_config_file
 from bumpversion.context import get_context
-from bumpversion.exceptions import ConfigurationError
+from bumpversion.exceptions import BadInputError, ConfigurationError
 from bumpversion.ui import get_indented_logger
 from bumpversion.utils import key_val_string
 
@@ -42,6 +42,7 @@ def get_next_version(
 
     Raises:
         ConfigurationError: If it can't generate the next version.
+        BadInputError: If the version part can't be bumped or set to the given value.
     """
     try:
         if new_version:
@@ -51,11 +52,17 @@ def get_next_version(
         elif version_part and to_value is not None:
             logger.info("Attempting to set part '%s' to '%s'", version_part, to_value)
             logger.indent()
-            next_version = current_version.bump_to(version_part, to_value)
+            try:
+                next_version = current_version.bump_to(version_part, to_value)
+            except ValueError as e:
+                raise BadInputError(str(e)) from e
         elif version_part:
             logger.info("Attempting to increment part '%s'", version_part)
             logger.indent()
-            next_version = current_version.bump(version_part)
+            try:
+                next_version = current_version.bump(version_part)
+            except ValueError as e:
+                raise BadInputError(str(e)) from e
         else:
             logger.indent()
             raise ConfigurationError("Unable to get the next version.")

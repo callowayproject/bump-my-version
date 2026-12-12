@@ -251,6 +251,51 @@ def test_detects_bad_or_missing_version_component(version_part: str, tmp_path: P
     assert "Unknown version component:" in result.output
 
 
+PRE_RELEASE_CONFIG = dedent(
+    r"""
+    [tool.bumpversion]
+    current_version = "1.0.0"
+    parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)((?P<pre_l>a|b|rc)(?P<pre_n>\\d+))?"
+    serialize = ["{major}.{minor}.{patch}{pre_l}{pre_n}", "{major}.{minor}.{patch}"]
+
+    [tool.bumpversion.parts.pre_l]
+    values = ["a", "b", "rc", "final"]
+    optional_value = "final"
+    """
+)
+
+
+@pytest.mark.parametrize(
+    ["args", "expected_message"],
+    [
+        param(
+            ["pre_l"],
+            "cannot be bumped.",
+            id="bump-past-last-value",
+        ),
+        param(
+            ["pre_l", "--to", "zzz"],
+            "The value 'zzz' must be one of",
+            id="to-value-not-in-values",
+        ),
+        param(["patch", "--to", "abc"], "does not contain any digit", id="to-value-not-numeric"),
+    ],
+)
+def test_invalid_part_value_is_reported_as_usage_error(args: list, expected_message: str, tmp_path: Path, runner):
+    """A part that can't take its next value is reported as an error message, not a traceback."""
+    config_path = tmp_path / ".bumpversion.toml"
+    config_path.write_text(PRE_RELEASE_CONFIG, encoding="utf-8")
+
+    with inside_dir(tmp_path):
+        result: Result = runner.invoke(cli.cli, ["bump", "--dry-run", *args])
+
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 2
+    assert expected_message in " ".join(result.output.split())
+    assert "Traceback" not in result.output
+    assert config_path.read_text(encoding="utf-8") == PRE_RELEASE_CONFIG
+
+
 def test_ignores_missing_files_with_option(tmp_path, fixtures_path, runner):
     """The replace subcommand should ignore missing."""
 

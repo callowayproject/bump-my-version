@@ -258,7 +258,7 @@ def update_config_file(
         and config.pep621_info.version is not None
     ):
         # Searching a different version could match a prefix of it (1.2 in 1.2.5).
-        if config.pep621_info.version != config.version_config.serialize(current_version, context):
+        if config.pep621_info.version != config.current_version:
             logger.warning(
                 "Not updating project.version: %s does not match the current version.", config.pep621_info.version
             )

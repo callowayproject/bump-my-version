@@ -67,6 +67,20 @@ class TestSetNestedValue:
         # Assert
         assert d == expected_d
 
+    def test_key_repeated_in_path_sets_only_the_last_key(self):
+        """A key name that appears earlier in the path is not overwritten."""
+        # Arrange
+        d = {"tool": {"docs": {"version": {"version": "1.2.3", "source": "file"}}}}
+        path = "tool.docs.version.version"
+        value = "1.2.4"
+        expected_d = {"tool": {"docs": {"version": {"version": "1.2.4", "source": "file"}}}}
+
+        # Act
+        utils.set_nested_value(d, value, path)
+
+        # Assert
+        assert d == expected_d
+
     def test_invalid_path_raises_keyerror(self):
         """It should raise a KeyError if the path is invalid."""
         # Arrange
