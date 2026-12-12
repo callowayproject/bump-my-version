@@ -6,6 +6,7 @@ from textwrap import dedent
 from unittest.mock import MagicMock, patch
 
 import pytest
+import tomlkit
 from click.testing import CliRunner, Result
 
 from bumpversion import bump, cli
@@ -675,6 +676,26 @@ class TestPep621Fallback:
         assert 'version = "0.1.26.5"' in contents
         assert 'current_version = "0.2.0"' in contents
         assert "Not updating project.version" in caplog.text
+
+    def test_pep621_updated_when_serialization_uses_environment(self, tmp_path: Path, monkeypatch):
+        """project.version is updated when the serialized version changes between runs via env variables."""
+        monkeypatch.setenv("BUILD_NUMBER", "568")
+        config_path = tmp_path / "pyproject.toml"
+        config_path.write_text(
+            '[project]\nversion = "1.2.3.dev1+b567"\n[tool.bumpversion]\ncurrent_version = "1.2.3.dev1+b567"\n'
+            "parse = '(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)\\.dev(?P<pre_n>\\d+)'\n"
+            'serialize = ["{major}.{minor}.{patch}.dev{pre_n}+b{$BUILD_NUMBER}"]\nallow_dirty = true\n',
+            encoding="utf-8",
+        )
+
+        with inside_dir(tmp_path):
+            args = ["bump", "pre_n", "--no-regex", "--search", "1.2.3.dev1+b567"]
+            result: Result = CliRunner().invoke(cli.cli, args)
+
+        assert result.exit_code == 0, result.output
+        data = tomlkit.parse(config_path.read_text())
+        assert data["project"]["version"] == "1.2.3.dev2+b568"
+        assert data["tool"]["bumpversion"]["current_version"] == "1.2.3.dev2+b568"
 
     def test_dynamic_pep621_value_never_updated(self, tmp_path: Path, caplog):
         """Never update project.version if it is dynamic."""
