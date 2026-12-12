@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.8.8 (2026-12-12)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.7...1.8.8)
+
+### Fixes
+
+- Fix key_path writes when a key name repeats in the path. [bdf905c](https://github.com/callowayproject/bump-my-version/commit/bdf905c6c2b5542d458c964421c4f5e2672c5e84)
+
+  set_nested_value() decided it had reached the last key by comparing
+  names, so a path such as `tool.docs.version.version` set the value at
+  the first `version` and replaced the whole `[tool.docs.version]` table
+  with the new version string. Walk the path by position instead.
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
+- Fix(config): compare project.version with the stored current_version. [9acd7d6](https://github.com/callowayproject/bump-my-version/commit/9acd7d647bb6e4143eb40585d46827a1f38accc1)
+
+  The PEP 621 guard serialized the parsed current version again and compared
+  that to project.version. When the serialize format reads environment
+  variables (or anything else that changes between runs), the re-serialized
+  string no longer matches what is stored, so project.version was skipped.
+  Compare against config.current_version, the string that was actually parsed.
+
+  Fixes #479
+
+- Fix traceback when a version part can't take its next value. [f71257a](https://github.com/callowayproject/bump-my-version/commit/f71257a826aca0805d46205adbc68c3f83c6e345)
+
+  `bump <part>` on a values part that is already at its last value, and
+  `bump <part> --to <value>` with a value the part rejects, raised a bare
+  ValueError from the versioning functions. The CLI only formats
+  BumpVersionError, so users got a full traceback instead of an error
+  message, even though `show-bump` already reports the same case cleanly.
+
+  get_next_version now re-raises those ValueErrors as BadInputError, so
+  the CLI prints the message and exits with status 2.
+
+  Fixes #473
+
+  **signed-off-by:** Tony Coder <407243179@qq.com>
+
+### Other
+
+- Chore: start integration branch for #478, #480, #481. [739236c](https://github.com/callowayproject/bump-my-version/commit/739236c9512be0c0fbc867571370304e834fe1b4)
+
 ## 1.8.7 (2026-12-01)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.6...1.8.7)
