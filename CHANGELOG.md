@@ -1,5 +1,140 @@
 # Changelog
 
+## 1.8.7 (2026-12-01)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.6...1.8.7)
+
+### Fixes
+
+- Fix(config): report unusable explicit config files without a traceback. [6eebb4f](https://github.com/callowayproject/bump-my-version/commit/6eebb4f24323018fd1c07590a345fb099fa1757b)
+
+- Fix(config): report an unparsable --config-file instead of "Unable to determine the current version". [45c5c29](https://github.com/callowayproject/bump-my-version/commit/45c5c2900a1f2e9535079a6b93118b07ab43dd5a)
+
+  ## A malformed `--config-file` is reported as "Unable to determine the current version"
+
+  Every command accepts `--config-file`. When the file exists but is not valid TOML, it is silently ignored and the command runs with the defaults:
+
+  ```
+  $ printf '[[[bad\n' > bad.toml
+  $ bump-my-version show --config-file bad.toml ; echo "exit=$?"
+
+  ╭─ Error ────────────────────────────────────────────────╮
+  │ Unable to determine the current version.               │
+  ╰────────────────────────────────────────────────────────╯
+  exit=2
+  ```
+
+  `bump` and `show-bump` give the same output. Nothing names `bad.toml`, so the only clue is a message about the version.
+
+  ### Why
+
+  `find_config_file()` treats an explicit file like a discovery candidate. `_has_bumpversion_config()` parses it through `_load_toml_mapping()`, which returns `{}` for invalid TOML. That fallback is intentional for discovery (`test_malformed_input_does_not_raise`), but for an explicit file it makes the file look absent. `read_config_file(None)` then only logs a warning and `check_current_version()` fails later with the misleading message.
+
+  ## The same option reports the other bad paths cleanly
+
+  ```
+  $ bump-my-version show --config-file /nope.toml
+  │ '/nope.toml' does not exist.                                      │
+
+  $ bump-my-version show --config-file /tmp
+  │ '/tmp' is a directory.                                            │
+  ```
+
+  A file that exists but cannot be parsed is the third case of the same option, and it is the only one that loses the reason.
+
+  ## Change
+
+  `find_config_file()` returns an explicit file as-is when it exists instead of re-discovering it. `read_toml_file()` converts tomlkit's parse error into `ConfigurationError`, which the CLI already renders as a one-line usage error.
+
+  ```diff
+       if explicit_file:
+  -        search_paths = [Path(explicit_file)]
+  -    else:
+  +        explicit_path = Path(explicit_file)
+  +        return explicit_path if explicit_path.exists() else None
+  +
+  +    cwd = Path.cwd()
+       ...
+
+       import tomlkit
+  +    from tomlkit.exceptions import TOMLKitError
+  +
+  +    try:
+  +        toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
+  +    except TOMLKitError as exc:
+  +        raise ConfigurationError(f"Unable to parse the configuration file {file_path}: {exc}") from exc
+  ```
+
+  | invocation | before | after |
+  |---|---|---|
+  | `show --config-file bad.toml` | `Unable to determine the current version.` | `Unable to parse the configuration file bad.toml: Empty table name at line 1 col 2` |
+  | `show --config-file /nope.toml` | `'/nope.toml' does not exist.` | unchanged |
+  | `show --config-file /tmp` | `'/tmp' is a directory.` | unchanged |
+  | discovery without `--config-file`, malformed candidate | candidate skipped, defaults | unchanged |
+
+  Discovery still skips malformed files: only the explicit path is returned without probing.
+
+  ## Test
+
+  Three regression tests in `tests/test_config/test_files.py`:
+
+  ```python
+  def test_returns_a_malformed_file_instead_of_treating_it_as_absent(self, tmp_path: Path) -> None:
+      """A malformed explicit file is returned so reading it can report the parse error."""
+      cfg_file = tmp_path / "bump.toml"
+      cfg_file.write_text("this is [not toml", encoding="utf-8")
+      assert find_config_file(cfg_file) == cfg_file
+
+  def test_raises_configuration_error_for_malformed_toml(self, tmp_path: Path) -> None:
+      """A malformed TOML file is reported with its path instead of being treated as absent."""
+      cfg_file = tmp_path / "bump.toml"
+      cfg_file.write_text("this is [not toml", encoding="utf-8")
+      with pytest.raises(config.ConfigurationError) as excinfo:
+          config.read_config_file(cfg_file)
+      assert str(cfg_file) in str(excinfo.value)
+
+  def test_reports_a_malformed_file_instead_of_a_missing_version(self, tmp_path: Path, runner) -> None:
+      """The CLI reports the parse error rather than "Unable to determine the current version"."""
+      cfg_file = tmp_path / "bump.toml"
+      cfg_file.write_text("this is [not toml", encoding="utf-8")
+      with inside_dir(tmp_path):
+          result: Result = runner.invoke(cli.cli, ["show", "current_version", "--config-file", str(cfg_file)])
+      assert result.exit_code == 2
+      assert "Unable to parse the configuration file" in result.output
+      assert "Unable to determine the current version" not in result.output
+  ```
+
+  Results on Python 3.13:
+
+  - unmodified tree with the new tests: `3 failed`
+  - patched tree, full suite: `777 passed, 17 skipped`
+  - `ruff check`, `ruff format --check`, `interrogate` (100%), `pydoclint`: pass
+  - `mypy bumpversion/`: the same 3 pre-existing errors as `master`
+
+## 1.8.6 (2026-12-01)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.5...1.8.6)
+
+### Fixes
+
+- Fix the .cfg update for a current version with regex characters. [eb6ea2a](https://github.com/callowayproject/bump-my-version/commit/eb6ea2ad2444383b76391a5639a2b5c7a5bcf919)
+
+## 1.8.5 (2026-12-01)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.4...1.8.5)
+
+### Fixes
+
+- Fix pyproject.toml version written twice when the new version starts with the old. [9b31d17](https://github.com/callowayproject/bump-my-version/commit/9b31d1755c1239e42119b092726ccbbede2db3b4)
+
+### Other
+
+- Format regex backreference in changelog. [018cdb8](https://github.com/callowayproject/bump-my-version/commit/018cdb80a4e405d3832eeff9c973ed24979cc843)
+
+- Stop the config file update from doubling a version. [a48b8b4](https://github.com/callowayproject/bump-my-version/commit/a48b8b43d38cfd66974eab4388807a43dca11868)
+
+  Cover the cases left after #471: a mismatched project.version, a global regex replace with backreferences, and the legacy .cfg prefix match.
+
 ## 1.8.4 (2026-11-26)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.3...1.8.4)
@@ -13,7 +148,7 @@
 - Keep regex replacement templates when regex is true. [b986b17](https://github.com/callowayproject/bump-my-version/commit/b986b1736d37ac0cbd9c6eb2889bf276e1e138bc)
 
   The replace text is written literally only when regex is false, so
-  backreferences like \\g<name> still expand with regex = true.
+  backreferences like `\g<name>` still expand with regex = true.
 
 ## 1.8.3 (2026-11-26)
 

@@ -603,6 +603,79 @@ class TestPep621Fallback:
             """
         )
 
+    def test_pyproject_in_files_new_version_starting_with_old(self, tmp_path: Path):
+        """A pyproject.toml files entry and a new version that starts with the old one (1.2 -> 1.2.1)."""
+        config_path = tmp_path / "pyproject.toml"
+        config_path.write_text(
+            dedent(
+                """
+                [project]
+                version = "1.2"
+
+                [tool.bumpversion]
+                current_version = "1.2"
+                parse = "(?P<major>\\\\d+)\\\\.(?P<minor>\\\\d+)(\\\\.(?P<patch>\\\\d+))?"
+                serialize = ["{major}.{minor}.{patch}", "{major}.{minor}"]
+                allow_dirty = true
+
+                [[tool.bumpversion.files]]
+                filename = "pyproject.toml"
+                search = 'version = "{current_version}"'
+                replace = 'version = "{new_version}"'
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        with inside_dir(tmp_path):
+            result: Result = CliRunner().invoke(cli.cli, ["bump", "patch"])
+
+        assert result.exit_code == 0, result.output
+        contents = config_path.read_text()
+        assert 'version = "1.2.1"' in contents
+        assert 'current_version = "1.2.1"' in contents
+        assert "1.2.1.1" not in contents
+
+    @pytest.mark.parametrize("regex", [False, True])
+    def test_pyproject_already_updated_with_regex_replace(self, tmp_path: Path, regex: bool):
+        """A replacement holding a regex backreference still recognizes an already updated value."""
+        global_pattern = "regex = true\nsearch = \x27(){current_version}\x27\nreplace = \x27\\g<1>{new_version}\x27"
+        config_path = tmp_path / "pyproject.toml"
+        config_path.write_text(
+            "[project]\nversion = \"1.2\"\n[tool.bumpversion]\ncurrent_version = \"1.2\"\n"
+            "parse = \x27(?P<major>\\d+)\\.(?P<minor>\\d+)(\\.(?P<patch>\\d+))?\x27\n"
+            'serialize = ["{major}.{minor}.{patch}", "{major}.{minor}"]\nallow_dirty = true\n'
+            + (f"{global_pattern}\n" if regex else "")
+            + '[[tool.bumpversion.files]]\nfilename = "pyproject.toml"\nregex = false\n'
+            + 'search = \'version = "{current_version}"\'\nreplace = \'version = "{new_version}"\'\n',
+            encoding="utf-8",
+        )
+
+        with inside_dir(tmp_path):
+            result: Result = CliRunner().invoke(cli.cli, ["bump", "patch"])
+
+        assert result.exit_code == 0, result.output
+        contents = config_path.read_text()
+        assert contents.count('version = "1.2.1"') == 2
+        assert "1.2.1.1" not in contents
+
+    def test_mismatched_pep621_value_not_updated(self, tmp_path: Path, caplog):
+        """A project.version that only starts with the current version is left alone, with a warning."""
+        config_path = tmp_path / "pyproject.toml"
+        config_path.write_text(
+            '[project]\nversion = "0.1.26.5"\n[tool.bumpversion]\ncurrent_version = "0.1.26"\nallow_dirty = true\n',
+            encoding="utf-8",
+        )
+
+        with inside_dir(tmp_path):
+            result: Result = CliRunner().invoke(cli.cli, ["bump", "minor"])
+
+        assert result.exit_code == 0, result.output
+        contents = config_path.read_text()
+        assert 'version = "0.1.26.5"' in contents
+        assert 'current_version = "0.2.0"' in contents
+        assert "Not updating project.version" in caplog.text
+
     def test_dynamic_pep621_value_never_updated(self, tmp_path: Path, caplog):
         """Never update project.version if it is dynamic."""
         # Arrange

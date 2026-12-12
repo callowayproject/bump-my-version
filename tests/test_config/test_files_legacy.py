@@ -123,6 +123,18 @@ def test_update_ini_config_file(tmp_path: Path, cfg_file_name: str, fixtures_pat
     assert "".join(difference) == expected_diff
 
 
+@pytest.mark.parametrize("value", ["1.2.1", "1.2rc1", "1x2"])
+def test_update_ini_config_file_ignores_partial_match(tmp_path: Path, value: str) -> None:
+    """A value that merely starts with, or resembles, the current version is not replaced."""
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    content = f"[bumpversion]\ncurrent_version = {value}\n"
+    cfg_path.write_text(content, encoding="utf-8")
+
+    update_ini_config_file(cfg_path, "1.2", "1.2.1")
+
+    assert cfg_path.read_text(encoding="utf-8") == content
+
+
 @pytest.mark.parametrize("newline", [param("\n", id="LF"), param("\r\n", id="CRLF")])
 def test_update_ini_config_file_keeps_line_endings(tmp_path: Path, newline: str) -> None:
     """The config file keeps its line endings, whatever the platform's default line ending is."""
@@ -162,6 +174,29 @@ def test_update_ini_config_file_uses_most_common_line_ending(
     # Assert
     expected = "".join(line + expected_ending for line in lines).replace("1.0.0", "1.0.1")
     assert cfg_path.read_bytes() == expected.encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    ["config_version", "current_version", "new_version", "expected_version"],
+    [
+        param("1.2.3+build.4", "1.2.3+build.4", "1.2.3+build.5", "1.2.3+build.5", id="plus-sign-is-literal"),
+        param("2.0.0", "1.2.3+build.4", "1.2.3+build.5", "2.0.0", id="other-version-is-left-alone"),
+    ],
+)
+def test_update_ini_config_file_matches_current_version_literally(
+    tmp_path: Path, config_version: str, current_version: str, new_version: str, expected_version: str
+) -> None:
+    """Regex characters in the current version, like `+`, match only themselves."""
+    # Arrange
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    cfg_path.write_text(f"[bumpversion]\ncurrent_version = {config_version}\ncommit = True\n", encoding="utf-8")
+
+    # Act
+    update_ini_config_file(cfg_path, current_version, new_version)
+
+    # Assert
+    expected = f"[bumpversion]\ncurrent_version = {expected_version}\ncommit = True\n"
+    assert cfg_path.read_text(encoding="utf-8") == expected
 
 
 def test_file_keyword_with_suffix_is_accepted(tmp_path: Path, cfg_file: str, cfg_file_keyword: str):

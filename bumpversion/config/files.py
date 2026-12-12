@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import configparser
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, MutableMapping, Optional, Union
 
 from bumpversion.config.files_legacy import read_ini_file
 from bumpversion.config.models import PEP621Info
+from bumpversion.exceptions import ConfigurationError
 from bumpversion.ui import get_indented_logger, print_warning
 from bumpversion.utils import find_repo_root
 
@@ -78,16 +80,20 @@ def find_config_file(explicit_file: Optional[Pathlike] = None) -> Union[Path, No
         The configuration file path
     """
     if explicit_file:
-        search_paths = [Path(explicit_file)]
-    else:
-        cwd = Path.cwd()
-        repo_root = find_repo_root(cwd)
-        # Inside a repo, walk up to the repo root; otherwise only look in the cwd.
-        dirs = [cwd]
-        if repo_root:
-            resolved = cwd.resolve()
-            dirs = [resolved, *resolved.parents][: len(resolved.parts) - len(repo_root.parts) + 1]
-        search_paths = [d / name for d in dirs for name in CONFIG_FILE_SEARCH_ORDER]
+        # An explicitly given file is not a discovery candidate. Return it even when its contents
+        # cannot be parsed, so reading it can report the real problem instead of silently falling
+        # back to the defaults and later failing with "Unable to determine the current version.".
+        explicit_path = Path(explicit_file)
+        return explicit_path if explicit_path.exists() else None
+
+    cwd = Path.cwd()
+    repo_root = find_repo_root(cwd)
+    # Inside a repo, walk up to the repo root; otherwise only look in the cwd.
+    dirs = [cwd]
+    if repo_root:
+        resolved = cwd.resolve()
+        dirs = [resolved, *resolved.parents][: len(resolved.parts) - len(repo_root.parts) + 1]
+    search_paths = [d / name for d in dirs for name in CONFIG_FILE_SEARCH_ORDER]
     existing = [f for f in search_paths if f.exists()]
     match = next((f for f in existing if _has_bumpversion_config(f)), None)
     # A bare pyproject.toml with a static PEP 621 version is the last resort
@@ -146,7 +152,11 @@ def read_config_file(config_file: Optional[Pathlike] = None) -> Dict[str, Any]:
 
     if config_path.suffix == ".cfg":
         print_warning("The .cfg file format is deprecated. Please use .toml instead.")
-        return read_ini_file(config_path)
+        try:
+            return read_ini_file(config_path)
+        except configparser.Error as exc:
+            reason = " ".join(str(exc).split())  # configparser messages span several lines
+            raise ConfigurationError(f"Unable to parse the configuration file {config_path}: {reason}") from exc
     elif config_path.suffix == ".toml":
         return read_toml_file(config_path)
     else:
@@ -165,11 +175,24 @@ def read_toml_file(file_path: Path) -> Dict[str, Any]:
         dict: A dictionary of the `bumpversion` section.
     """
     import tomlkit
+    from tomlkit.exceptions import TOMLKitError
 
     # Load the TOML file
-    toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
+    try:
+        toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
+    except TOMLKitError as exc:
+        raise ConfigurationError(f"Unable to parse the configuration file {file_path}: {exc}") from exc
 
-    return toml_data.get("tool", {}).get("bumpversion", {})
+    tool = toml_data.get("tool", {})
+    if not isinstance(tool, dict):
+        raise ConfigurationError(f"Unable to read the configuration file {file_path}: 'tool' is not a table.")
+    section = tool.get("bumpversion", {})
+    if not isinstance(section, dict):
+        raise ConfigurationError(
+            f"Unable to read the configuration file {file_path}: 'tool.bumpversion' is not a table."
+        )
+
+    return section
 
 
 def update_config_file(
@@ -234,6 +257,14 @@ def update_config_file(
         and config.pep621_info is not None
         and config.pep621_info.version is not None
     ):
+        # Searching a different version could match a prefix of it (1.2 in 1.2.5).
+        if config.pep621_info.version != config.version_config.serialize(current_version, context):
+            logger.warning(
+                "Not updating project.version: %s does not match the current version.", config.pep621_info.version
+            )
+            logger.dedent()
+            return
+
         datafile_config_pyprojecttoml = FileChange(
             filename=str(config_path),
             key_path="project.version",
