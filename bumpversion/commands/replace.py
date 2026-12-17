@@ -4,12 +4,11 @@ from typing import List, Optional
 
 import rich_click as click
 
-from bumpversion import __version__, cli_options
-from bumpversion.config import get_configuration
-from bumpversion.config.files import find_config_file
+from bumpversion import cli_options
+from bumpversion.commands.common import setup_and_get_configuration
 from bumpversion.context import get_context
 from bumpversion.files import ConfiguredFile, modify_files
-from bumpversion.ui import get_indented_logger, setup_logging
+from bumpversion.ui import get_indented_logger
 from bumpversion.utils import get_overrides
 
 logger = get_indented_logger(__name__)
@@ -61,10 +60,6 @@ def replace(
     If you want to rewrite only files specified on the command line, use with the
     `--no-configured-files` option.
     """
-    setup_logging(verbose)
-
-    logger.info("Starting BumpVersion %s", __version__)
-
     overrides = get_overrides(
         allow_dirty=allow_dirty,
         current_version=current_version,
@@ -83,8 +78,7 @@ def replace(
         regex=regex,
     )
 
-    found_config_file = find_config_file(config_file)
-    config = get_configuration(found_config_file, **overrides)
+    config, _ = setup_and_get_configuration(config_file, verbose, **overrides)
 
     config.allow_dirty = allow_dirty if allow_dirty is not None else config.allow_dirty
     if not config.allow_dirty and config.scm_info.tool:

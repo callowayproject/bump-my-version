@@ -4,11 +4,10 @@ from typing import List, Optional
 
 import rich_click as click
 
-from bumpversion import __version__, cli_options
+from bumpversion import cli_options
 from bumpversion.bump import do_bump
-from bumpversion.config import get_configuration
-from bumpversion.config.files import find_config_file
-from bumpversion.ui import get_indented_logger, setup_logging
+from bumpversion.commands.common import setup_and_get_configuration
+from bumpversion.ui import get_indented_logger
 from bumpversion.utils import get_overrides
 
 logger = get_indented_logger(__name__)
@@ -83,10 +82,6 @@ def bump(
         if not args:
             raise click.BadOptionUsage("to", "--to requires a VERSION_PART argument.")
 
-    setup_logging(verbose)
-
-    logger.info("Starting BumpVersion %s", __version__)
-
     overrides = get_overrides(
         allow_dirty=allow_dirty,
         current_version=current_version,
@@ -107,8 +102,7 @@ def bump(
         regex=regex,
     )
 
-    found_config_file = find_config_file(config_file)
-    config = get_configuration(found_config_file, **overrides)
+    config, found_config_file = setup_and_get_configuration(config_file, verbose, **overrides)
     if args:
         if args[0] not in config.parts.keys():
             raise click.BadArgumentUsage(f"Unknown version component: {args[0]}")
