@@ -78,7 +78,7 @@ def test_check_current_version_option(tmp_path: Path, runner):
 
 
 def test_keep_replacement_is_checked_but_not_bumped(tmp_path: Path, runner):
-    """A file configuration replacing with `\\g<0>` is left alone by bump, but its pattern is still required."""
+    r"""A file configuration replacing with `\g<0>` is left alone by bump, but its pattern is still required."""
     # Arrange
     (tmp_path / ".bumpversion.toml").write_text(
         CONFIG

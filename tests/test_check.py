@@ -52,7 +52,7 @@ class TestDoCheck:
 
         # Act
         with inside_dir(tmp_path):
-            do_check(get_configuration(config_file)).problems
+            do_check(get_configuration(config_file))
 
         # Assert
         assert (tmp_path / "VERSION").read_text() == "1.2.3\n"
