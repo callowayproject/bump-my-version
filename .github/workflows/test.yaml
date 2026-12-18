@@ -61,6 +61,8 @@ jobs:
   # Upload to Test PyPI.
   release-test-pypi:
     name: Publish in-dev package to test.pypi.org
+    # Pull requests from forks get neither the branch in this repository nor an OIDC token.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       id-token: write
