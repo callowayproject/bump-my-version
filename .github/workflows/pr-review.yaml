@@ -12,6 +12,6 @@ jobs:
       contents: read
       issues: read
       pull-requests: write
-    uses: callowayproject/.github/.github/workflows/pr-review.yaml@main
+    uses: callowayproject/.github/.github/workflows/pr-review.yaml@fix/issue-7-show-review-error
     secrets:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
