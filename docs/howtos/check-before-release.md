@@ -12,7 +12,7 @@ $ bump-my-version check
 Did not find '1.2.3' in file: 'CITATION.cff'
 ```
 
-A file configuration whose `search` contains the current version is searched exactly as the next `bump` would search it. A `search` without the version, like an `## Unreleased` changelog heading, is consumed by the bump, so its `replace` is looked for instead, rendered with the current version. Other fields in it, like the date of the bump, match anything. With
+A file configuration whose `search` contains the current version is searched exactly as the next `bump` would search it. A `search` without the version, like an `## Unreleased` changelog heading, is consumed by the bump, so its `replace` is looked for instead, rendered with the current version. Other fields in it, like the date of the bump, match anything, as do back-references (ex. `\g<0>`) in a regex `replace`. With
 
 ```toml title=".bumpversion.toml or other config file"
 [[tool.bumpversion.files]]
@@ -23,7 +23,9 @@ replace = "## {new_version} ({now:%Y-%m-%d})"
 
 the `CHANGELOG.md` must contain a `## 1.2.3 (…)` heading, so a release whose changelog was not bumped fails the check.
 
-A file that cannot be checked is named in a warning, and does not fail the check: a missing file with `ignore_missing_file`, or a configuration with the version in neither `search` nor `replace` (or a regex `replace` with back-references).
+A file that cannot be checked is named in a warning, and does not fail the check: a missing file with `ignore_missing_file`, or a configuration with the version in neither `search` nor `replace`.
+
+`check` does not know which part was bumped last. A file that `bump` skips for some part, because of [`include_bumps`](../reference/configuration/file.md#include_bumps) or [`exclude_bumps`](../reference/configuration/file.md#exclude_bumps), is therefore only named in the warning when it lacks the version. It still must exist.
 
 The PEP 621 `project.version` in `pyproject.toml`, which `bump` keeps in sync with `current_version`, is checked too.
 

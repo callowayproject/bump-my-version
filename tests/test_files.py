@@ -681,3 +681,24 @@ class TestDataFileUpdater:
         # Assert
         expected = contents.replace("1.2.3", "1.2.4").replace("\n", newline)
         assert config_path.read_bytes() == expected.encode("utf-8")
+
+
+class TestReferencesVersion:
+    """Tests for the references_version function."""
+
+    @pytest.mark.parametrize(
+        ("pattern", "prefix", "expected"),
+        [
+            param("{current_version}", "current_", True, id="current-version"),
+            param("version = {current_major}.{current_minor}", "current_", True, id="current-components"),
+            param("^## {current_version} \\(\\d{{4}}\\)", "current_", True, id="regex-with-escaped-braces"),
+            param("## {new_version} ({now:%Y})", "new_", True, id="new-version-and-date"),
+            param("## Unreleased", "current_", False, id="plain-text"),
+            param("**unreleased**", "current_", False, id="asterisks"),
+            param("{new_version} {{current_version}}", "current_", False, id="other-prefix-and-escaped-braces"),
+            param("## {now:%Y-%m-%d}", "new_", False, id="date-only"),
+        ],
+    )
+    def test_counts_only_version_fields_with_the_prefix(self, pattern: str, prefix: str, expected: bool) -> None:
+        """Other fields, escaped braces and plain text do not count."""
+        assert files.references_version(pattern, prefix) is expected

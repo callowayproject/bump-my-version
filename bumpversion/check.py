@@ -20,7 +20,10 @@ class CheckResult:
     """What is inconsistent with the current version. Empty if the project is consistent."""
 
     unchecked_files: List[str] = field(default_factory=list)
-    """Files that could not be checked: missing (and ignored), or their patterns don't contain the version."""
+    """
+    Files that could not be checked: missing (and ignored), their patterns don't contain the version, or the version
+    is missing and that is ignored or explained by their bump filters.
+    """
 
 
 def do_check(config: "Config", release_tag: Optional[str] = None) -> CheckResult:
@@ -61,10 +64,16 @@ def check_files(config: "Config", version: "Version", ctx: MutableMapping) -> Ch
     result = CheckResult()
     for configured_file in resolve_file_config(config.files_to_modify, config.version_config):
         try:
-            if not configured_file.contains_version(version, ctx):
+            if not configured_file.check_version(version, ctx):
                 result.unchecked_files.append(configured_file.file_change.filename)
-        except (FileNotFoundError, VersionNotFoundError) as e:
+        except FileNotFoundError as e:
             result.problems.append(str(e))
+        except VersionNotFoundError as e:
+            # which part was bumped last is unknown, so the file may rightly have been left alone
+            if configured_file.is_skipped_by_some_bump():
+                result.unchecked_files.append(configured_file.file_change.filename)
+            else:
+                result.problems.append(str(e))
     return result
 
 
