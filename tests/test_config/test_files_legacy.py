@@ -199,6 +199,68 @@ def test_update_ini_config_file_matches_current_version_literally(
     assert cfg_path.read_text(encoding="utf-8") == expected
 
 
+def test_update_ini_config_file_after_value_with_brackets(tmp_path: Path) -> None:
+    """A '[' in an option before current_version does not hide current_version."""
+    # Arrange
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    template = (
+        "[bumpversion]\ncommit = True\n"
+        "parse = (?P<major>\\d+)\\.(?P<minor>\\d+)(\\-(?P<release>[a-z]+))?\n"
+        "current_version = {}\n"
+    )
+    cfg_path.write_text(template.format("1.2"), encoding="utf-8")
+
+    # Act
+    update_ini_config_file(cfg_path, "1.2", "1.3")
+
+    # Assert
+    assert cfg_path.read_text(encoding="utf-8") == template.format("1.3")
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        param("[bumpversion]\n  current_version = {}\ncommit = True\n", id="indented-current-version"),
+        param("[bumpversion]\n\tcommit = True\n\tcurrent_version = {}\n", id="indented-options"),
+        param(" [bumpversion]\ncurrent_version = {}\n", id="indented-header"),
+        param("[bumpversion]\nmessage = Bump\n\t[skip ci]\ncurrent_version = {}\n", id="bracket-continuation-line"),
+        param("[bumpversion]\ncommit = True\n\n# note\ncurrent_version = {}\n", id="blank-and-comment-lines"),
+    ],
+)
+def test_update_ini_config_file_finds_current_version(tmp_path: Path, template: str) -> None:
+    """current_version in the [bumpversion] section is updated, indented or not."""
+    # Arrange
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    cfg_path.write_text(template.format("1.2"), encoding="utf-8")
+
+    # Act
+    update_ini_config_file(cfg_path, "1.2", "1.3")
+
+    # Assert
+    assert cfg_path.read_text(encoding="utf-8") == template.format("1.3")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        param("[bumpversion]\ncommit = True\n\n[other]\ncurrent_version = 1.2\n", id="next-section"),
+        param("[bumpversion]\n  [other]\ncurrent_version = 1.2\n", id="indented-next-section"),
+        param("[bumpversion]\n# note\n\t[other]\ncurrent_version = 1.2\n", id="indented-next-section-after-comment"),
+    ],
+)
+def test_update_ini_config_file_ignores_current_version_in_other_sections(tmp_path: Path, content: str) -> None:
+    """Only current_version in the [bumpversion] section is updated."""
+    # Arrange
+    cfg_path = tmp_path / ".bumpversion.cfg"
+    cfg_path.write_text(content, encoding="utf-8")
+
+    # Act
+    update_ini_config_file(cfg_path, "1.2", "1.3")
+
+    # Assert
+    assert cfg_path.read_text(encoding="utf-8") == content
+
+
 def test_file_keyword_with_suffix_is_accepted(tmp_path: Path, cfg_file: str, cfg_file_keyword: str):
     cfg_file_path = tmp_path / cfg_file
     cfg_file_path.write_text(
