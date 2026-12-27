@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Type, TypeVar
 
+from pydantic import BaseModel, ValidationError
 from wcmatch import glob
 
 from bumpversion.config.models import FileChange
@@ -18,6 +19,40 @@ from bumpversion.versioning.models import VersionComponentSpec
 REPO_ROOT_TOKEN = "{" + "repo_root}"
 
 logger = get_indented_logger(__name__)
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def format_validation_error(error: ValidationError, prefix: tuple = (), own_keys: tuple = ()) -> str:
+    """
+    Format Pydantic validation errors as a single line.
+
+    Args:
+        error: The validation error.
+        prefix: The location of the failing model within the configuration.
+        own_keys: If given, only errors for these keys get the prefix; the others were inherited from the top level.
+
+    Returns:
+        The formatted errors.
+    """
+    messages = []
+    for details in error.errors():
+        loc = details["loc"]
+        if not (own_keys and loc and loc[0] not in own_keys):
+            loc = (*prefix, *loc)
+        location = ".".join(str(part) for part in loc)
+        message = details["msg"]
+        messages.append(f"{location}: {message}" if location else message)
+    return "; ".join(messages)
+
+
+def _build_entry(model: Type[ModelT], data: Dict[str, Any], prefix: tuple, own_keys: tuple = ()) -> ModelT:
+    """Build one `files` or `parts` entry, naming it in any validation error."""
+    try:
+        return model(**data)
+    except ValidationError as exc:
+        msg = f"Invalid configuration: {format_validation_error(exc, prefix, own_keys)}"
+        raise ConfigurationError(msg) from exc
 
 
 def get_all_file_configs(config_dict: dict) -> List[FileChange]:
@@ -32,13 +67,25 @@ def get_all_file_configs(config_dict: dict) -> List[FileChange]:
         "regex": config_dict["regex"],
         "include_bumps": tuple(config_dict["parts"]),
     }
-    for filecfg in config_dict["files"]:
+    file_configs = config_dict["files"]
+    if file_configs in (None, "", {}):
+        file_configs = []
+    if not isinstance(file_configs, (list, tuple)):
+        raise ConfigurationError(f"Invalid configuration: 'files' must be a list of tables, got {file_configs!r}.")
+
+    files = []
+    for index, filecfg in enumerate(file_configs):
         if not isinstance(filecfg, dict):
-            raise ConfigurationError(f"Each 'files' entry must be a table/mapping, got {filecfg!r}.")
-    files = [{k: v for k, v in filecfg.items() if v is not None} for filecfg in config_dict["files"] if filecfg]
-    for f in files:
-        f.update({k: v for k, v in defaults.items() if k not in f})
-    return [FileChange(**f) for f in files]
+            raise ConfigurationError(
+                f"Invalid configuration: files.{index}: each 'files' entry must be a table/mapping, got {filecfg!r}."
+            )
+        if not filecfg:
+            continue
+        entry = {k: v for k, v in filecfg.items() if v is not None}
+        own_keys = tuple(entry)
+        entry.update({k: v for k, v in defaults.items() if k not in entry})
+        files.append(_build_entry(FileChange, entry, ("files", index), own_keys))
+    return files
 
 
 def resolve_file_paths(files: List[FileChange], config_file: Optional[Pathlike]) -> None:
@@ -87,18 +134,28 @@ def resolve_file_paths(files: List[FileChange], config_file: Optional[Pathlike])
 
 def get_all_part_configs(config_dict: dict) -> Dict[str, VersionComponentSpec]:
     """Make sure all version components are included."""
+    if not isinstance(config_dict["parse"], str):
+        raise ConfigurationError(f"Invalid configuration: 'parse' must be a string, got {config_dict['parse']!r}.")
     try:
         parsing_groups = list(re.compile(config_dict["parse"]).groupindex.keys())
     except re.error as e:
         raise BumpVersionError(f"Could not parse regex '{config_dict['parse']}': {e}") from e
     parts = config_dict["parts"]
+    if parts in (None, "", []):
+        parts = {}
+    if not isinstance(parts, dict):
+        raise ConfigurationError(f"Invalid configuration: 'parts' must be a table/mapping, got {parts!r}.")
 
     part_configs = {}
     for label in parsing_groups:
-        is_independent = label.startswith("$")
-        part_configs[label] = (
-            VersionComponentSpec(**parts[label]) if label in parts else VersionComponentSpec(independent=is_independent)
-        )
+        if label not in parts:
+            part_configs[label] = VersionComponentSpec(independent=label.startswith("$"))
+            continue
+        if not isinstance(parts[label], dict):
+            raise ConfigurationError(
+                f"Invalid configuration: parts.{label} must be a table/mapping, got {parts[label]!r}."
+            )
+        part_configs[label] = _build_entry(VersionComponentSpec, parts[label], ("parts", label))
     return part_configs
 
 

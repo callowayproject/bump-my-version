@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 from pydantic import ValidationError
+from pydantic_settings import SettingsError
 
 from bumpversion.config.files import get_pep621_info, read_config_file
 from bumpversion.config.models import Config
@@ -60,16 +61,6 @@ def set_config_defaults(parsed_config: dict[str, Any], **overrides: Any) -> dict
     return config_dict
 
 
-def _format_validation_error(error: ValidationError) -> str:
-    """Format Pydantic validation errors as a single line."""
-    messages = []
-    for details in error.errors():
-        location = ".".join(str(part) for part in details["loc"])
-        message = details["msg"]
-        messages.append(f"{location}: {message}" if location else message)
-    return "; ".join(messages)
-
-
 def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) -> Config:
     """
     Return the configuration based on any configuration files and overrides.
@@ -80,8 +71,17 @@ def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) 
 
     Returns:
         The configuration
+
+    Raises:
+        ConfigurationError: If the configuration can't be read or is invalid, or the current version
+            can't be determined.
     """
-    from bumpversion.config.utils import get_all_file_configs, get_all_part_configs, resolve_file_paths
+    from bumpversion.config.utils import (
+        format_validation_error,
+        get_all_file_configs,
+        get_all_part_configs,
+        resolve_file_paths,
+    )
     from bumpversion.scm.models import SCMConfig, SCMInfo
 
     logger.info("Reading configuration")
@@ -102,8 +102,10 @@ def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) 
         Config.model_rebuild()
         config = Config(**config_dict)  # type: ignore[arg-type]
     except ValidationError as exc:
-        msg = f"Invalid configuration: {_format_validation_error(exc)}"
+        msg = f"Invalid configuration: {format_validation_error(exc)}"
         raise ConfigurationError(msg) from exc
+    except SettingsError as exc:  # an unparsable BUMPVERSION_* environment variable
+        raise ConfigurationError(f"Invalid configuration: {exc}") from exc
 
     # Get the PEP 621 project.version key from pyproject.toml, if possible
     config.pep621_info = get_pep621_info(config_file)
