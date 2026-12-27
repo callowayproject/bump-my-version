@@ -49,6 +49,26 @@ class TestGetNestedValue:
         with pytest.raises(ValueError):
             utils.get_nested_value(d, path)
 
+    def test_keyerror_names_the_position_of_a_key_repeated_in_the_path(self):
+        """The error locates a missing key by its position, not at the first key with the same name."""
+        # Arrange
+        d = {"tool": {"docs": {"version": {"source": "file"}}}}
+        path = "tool.docs.version.version"
+
+        # Act/Assert
+        with pytest.raises(KeyError, match=r"Key 'version' not found at 'tool\.docs\.version'"):
+            utils.get_nested_value(d, path)
+
+    def test_valueerror_names_the_position_of_a_key_repeated_in_the_path(self):
+        """The error locates a non-dict element by its position, not at the first key with the same name."""
+        # Arrange
+        d = {"version": "1.2.3"}
+        path = "version.version"
+
+        # Act/Assert
+        with pytest.raises(ValueError, match=r"Element at 'version' is not a dictionary"):
+            utils.get_nested_value(d, path)
+
 
 class TestSetNestedValue:
     """Test the set_nested_value function."""

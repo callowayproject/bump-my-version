@@ -1,0 +1,51 @@
+name: Build Python Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or SHA to checkout. Otherwise, uses the default branch.
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+      - name: Package
+        uses: hynek/build-and-inspect-python-package@v3.0.2
+
+  release-github:
+    needs: build-package
+    permissions:
+      contents: write
+    uses: callowayproject/.github/.github/workflows/release-github.yaml@main
+    with:
+      ref: ${{ inputs.ref }}
+
+  release-pypi:
+    needs: build-package
+    permissions:
+      contents: read
+      id-token: write
+    name: Publish released package to pypi.org
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download packages built by build-and-inspect-python-package
+        uses: actions/download-artifact@v8
+        with:
+          name: Packages
+          path: dist
+
+      - name: Upload package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
