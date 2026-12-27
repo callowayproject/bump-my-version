@@ -2,8 +2,9 @@ name: Test
 
 on:
   pull_request:
-    types: [opened, synchronize]
-    branches: [master]
+
+permissions:
+  contents: read
 
 defaults:
   run:
@@ -29,6 +30,9 @@ jobs:
           - "3.14"
           - "3.15"
     runs-on: ${{ matrix.os }}
+    env:
+      # Makes both `uv sync` and `uv run` use this job's interpreter.
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-python-and-git
@@ -46,7 +50,7 @@ jobs:
       - name: Install requirements
         shell: bash
         run: |
-          uv sync -p 3.12 --group dev --group test
+          uv sync --group dev --group test
       - name: Test
         run: uv run pytest --cov-report=xml
       - name: Upload coverage to Codecov
@@ -58,41 +62,13 @@ jobs:
           verbose: true # optional (default = false)
           env_vars: OS,PYTHON
 
-  # Upload to Test PyPI.
-  release-test-pypi:
-    name: Publish in-dev package to test.pypi.org
+  tests-passed:
+    # The required check. Every repo uses this name, so do not change it.
+    name: Tests passed
+    needs: test
+    # Always run: a skipped job would satisfy the required check.
+    if: always()
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          ref: ${{ github.head_ref }}
-
-      - uses: ./.github/actions/setup-python-and-git
-        with:
-          python-version: "3.12"
-
-      - name: Install requirements
-        shell: bash
-        run: |
-          uv sync -p 3.12 --group dev
-
-      - name: Set dev version
-        shell: bash
-        run: |
-          export PR_NUMBER=$(gh pr view --json number -q .number || echo "")
-          echo "PR_NUMBER=$PR_NUMBER" >> $GITHUB_ENV
-          echo "::notice::PR_NUMBER is: ${PR_NUMBER}"
-          uv run bump-my-version bump dev bumpversion/__init__.py --no-commit --no-tag --no-configured-files -v
-
-      - name: Package
-        shell: bash
-        run: |
-          uv build
-
-      - name: Upload package to Test PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
+      - name: Check the result of every test job
+        run: test "${{ needs.test.result }}" = "success"
