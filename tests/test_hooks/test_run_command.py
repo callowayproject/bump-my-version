@@ -1,3 +1,5 @@
+"""Tests for hooks.run_command."""
+
 import os
 import subprocess
 import sys
