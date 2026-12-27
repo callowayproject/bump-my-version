@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.8.9 (2026-12-27)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.8...1.8.9)
+
+### Other
+
+- Keep GitHub's default CodeQL setup. [5899cb4](https://github.com/callowayproject/bump-my-version/commit/5899cb48abd702a09174441ce3288302c0322575)
+
+- Move tests, docs and releases to the standard workflows. [9308a39](https://github.com/callowayproject/bump-my-version/commit/9308a39745a9494bbd98ee19ce54c987f928d9be)
+
+- Set up the shared GitHub workflows. [319b748](https://github.com/callowayproject/bump-my-version/commit/319b748a38c3e5088fc50c67a783f4847d648e99)
+
+- Revert "Temporary: show why the review fails". [8c6a71c](https://github.com/callowayproject/bump-my-version/commit/8c6a71c9ae15e969a1a4c6841a856eeca9fd9e1d)
+
+  This reverts commit 618018c0dcaea544c55abb5fec0a5737614860d2.
+
+- Temporary: show why the review fails. [618018c](https://github.com/callowayproject/bump-my-version/commit/618018c0dcaea544c55abb5fec0a5737614860d2)
+
+- Set up the shared review workflow. [b44741c](https://github.com/callowayproject/bump-my-version/commit/b44741c51781c88075620484cf8add73fd1fa163)
+
 ## 1.8.8 (2026-12-12)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.7...1.8.8)
