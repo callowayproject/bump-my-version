@@ -1,5 +1,6 @@
 """Tests for the run_hooks function."""
 
+import os
 import sys
 
 from bumpversion import hooks
@@ -97,7 +98,7 @@ def test_shell_variable_expansion_raises_hook_error_by_default():
 
 def test_shell_syntax_allowed_when_opt_in_enabled():
     """A hook with shell syntax runs successfully when allow_shell_hooks=True."""
-    env = {}
+    env = dict(os.environ)  # Windows needs the system variables
     shell_hooks = [f"{sys.executable} -c \"import sys; sys.exit(0)\""]
 
     # No error raised; pipe-free hook with allow_shell_hooks just runs normally

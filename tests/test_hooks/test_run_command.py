@@ -1,3 +1,6 @@
+"""Tests for hooks.run_command."""
+
+import os
 import subprocess
 import sys
 
@@ -19,7 +22,7 @@ class TestRunCommand:
         """The subprocess receives custom environment variables via env, without shell expansion in args."""
         result = run_command(
             f"{sys.executable} -c \"import os; print(os.environ['TEST_ENV'])\"",
-            environment={"TEST_ENV": "Hello"},
+            environment={**os.environ, "TEST_ENV": "Hello"},  # Windows needs the system variables
         )
         assert isinstance(result, subprocess.CompletedProcess)
         assert result.stdout == "Hello\n"
