@@ -165,9 +165,10 @@ class VersionComponentSpec(BaseModel):
     @model_validator(mode="after")
     def check_values(self) -> VersionComponentSpec:
         """Reject values the component can't be built from, such as a `first_value` missing from `values`."""
-        # A CalVer component takes its value from the date, so there is nothing to check.
-        if self.values or not self.calver_format:
+        try:
             self.create_component()
+        except (AttributeError, IndexError, KeyError, TypeError) as exc:  # `str.format` on a bad `calver_format`
+            raise ValueError(f"Invalid calver_format {self.calver_format!r}: {exc!r}") from exc
         return self
 
     def create_component(self, value: Union[str, int, None] = None) -> VersionComponent:

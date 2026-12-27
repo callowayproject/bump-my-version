@@ -288,6 +288,11 @@ BAD_CONFIGS = [
         CFG + PARTS + 'patch = {values = ["a", "b"], first_value = "q"}\n', "parts.patch", id="value-not-in-values"
     ),
     pytest.param('[tool.bumpversion]\ncurrent_version = ["1.0.0"]\n', "current_version", id="core"),
+    pytest.param(
+        CFG + FILES + 'glob = "*.py"\nglob_exclude = [1]\n', "files.0.glob_exclude.0", id="glob-exclude-int"
+    ),
+    pytest.param(CFG + PARTS + 'patch.calver_format = "{nope}"\n', "parts.patch", id="calver-unknown-name"),
+    pytest.param(CFG + PARTS + 'patch.calver_format = "{}"\n', "parts.patch", id="calver-positional"),
     pytest.param(CFG + PARTS + "patch = 1\n", "parts.patch", id="part-not-table"),
     pytest.param(CFG + 'parts = "patch"\n', "'parts'", id="parts-string"),
     pytest.param(CFG + "parts = 1\n", "'parts'", id="parts-int"),
