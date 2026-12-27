@@ -1,12 +1,14 @@
 """Tests for config discovery through parent directories and file path resolution."""
 
+import re
 import sys
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
+from click.testing import CliRunner
 from wcmatch import glob
 
+from bumpversion import cli
 from bumpversion.config import get_configuration
 from bumpversion.config.files import find_config_file
 from bumpversion.config.files_legacy import update_ini_config_file
@@ -258,7 +260,7 @@ class TestCliPathsAndGaps:
         """Non string filename or glob rejected."""
         cfg = tmp_path / ".bumpversion.toml"
         cfg.write_text(CFG + f"[[tool.bumpversion.files]]\n{line}\n", encoding="utf-8")
-        with inside_dir(tmp_path), pytest.raises(ValidationError):
+        with inside_dir(tmp_path), pytest.raises(ConfigurationError, match="Invalid configuration"):
             get_configuration(cfg)
 
     def test_windows_and_posix_absolute_paths_not_rebased(self, tmp_path: Path) -> None:
@@ -272,3 +274,91 @@ class TestCliPathsAndGaps:
         with inside_dir(sub):
             conf = get_configuration(cfg)
         assert [f.filename for f in conf.files] == ["/abs/a.py", "C:\\abs\\b.py"]
+
+
+PARTS = "[tool.bumpversion.parts]\n"
+FILES = "[[tool.bumpversion.files]]\n"
+BAD_CONFIGS = [
+    pytest.param(CFG + FILES + "filename = 1\n", "files.0.filename", id="file"),
+    pytest.param(CFG + (FILES + 'filename = "a"\n') * 2 + FILES + "filename = 1\n", "files.2.filename", id="3rd-file"),
+    pytest.param(CFG + "search = 1\n" + FILES + 'filename = "a"\n', ": search:", id="inherited-by-file"),
+    pytest.param(CFG + PARTS + 'patch.first_value = ["x"]\n', "parts.patch.first_value", id="part"),
+    pytest.param(CFG + PARTS + 'minor.independent = "x"\n', "parts.minor.independent", id="bool"),
+    pytest.param(
+        CFG + PARTS + 'patch = {values = ["a", "b"], first_value = "q"}\n', "parts.patch", id="value-not-in-values"
+    ),
+    pytest.param('[tool.bumpversion]\ncurrent_version = ["1.0.0"]\n', "current_version", id="core"),
+    pytest.param(
+        CFG + FILES + 'glob = "*.py"\nglob_exclude = [1]\n', "files.0.glob_exclude.0", id="glob-exclude-int"
+    ),
+    pytest.param(CFG + PARTS + 'patch.calver_format = "{nope}"\n', "parts.patch", id="calver-unknown-name"),
+    pytest.param(CFG + PARTS + 'patch.calver_format = "{}"\n', "parts.patch", id="calver-positional"),
+    pytest.param(CFG + PARTS + "patch = 1\n", "parts.patch", id="part-not-table"),
+    pytest.param(CFG + 'parts = "patch"\n', "'parts'", id="parts-string"),
+    pytest.param(CFG + "parts = 1\n", "'parts'", id="parts-int"),
+    pytest.param(CFG + "files = 1\n", "'files'", id="files-int"),
+    pytest.param(CFG + "parse = 1\n", "'parse'", id="parse-int"),
+]
+
+
+class TestInvalidConfiguration:
+    """Bad configuration input is reported as a `ConfigurationError`, never a traceback."""
+
+    def _config(self, root: Path, content: str) -> Path:
+        """Write a config file with the given content."""
+        cfg = root / ".bumpversion.toml"
+        cfg.write_text(content, encoding="utf-8")
+        return cfg
+
+    @pytest.mark.parametrize(("content", "location"), BAD_CONFIGS)
+    def test_error_names_the_failing_setting(self, tmp_path: Path, content: str, location: str) -> None:
+        """The error says where the bad value is."""
+        cfg = self._config(tmp_path, content)
+        with inside_dir(tmp_path), pytest.raises(ConfigurationError, match=re.escape(location)):
+            get_configuration(cfg)
+
+    @pytest.mark.parametrize(("content", "location"), BAD_CONFIGS)
+    def test_cli_exits_without_a_traceback(
+        self, tmp_path: Path, runner: CliRunner, content: str, location: str
+    ) -> None:
+        """The CLI exits with a usage error instead of crashing."""
+        cfg = self._config(tmp_path, content)
+        with inside_dir(tmp_path):
+            result = runner.invoke(cli.cli, ["show", "current_version", "--config-file", str(cfg)])
+        assert result.exit_code == 2
+        assert "Traceback" not in result.output
+
+    def test_union_value_is_reported_once(self, tmp_path: Path) -> None:
+        """A bad `first_value` yields one message, not one per accepted type."""
+        cfg = self._config(tmp_path, CFG + PARTS + 'patch.first_value = ["x"]\n')
+        with inside_dir(tmp_path), pytest.raises(ConfigurationError) as exc_info:
+            get_configuration(cfg)
+        assert exc_info.value.message.count("first_value") == 1
+
+    def test_unparsable_environment_variable(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """An environment variable that can't be parsed is a configuration error."""
+        monkeypatch.setenv("BUMPVERSION_INCLUDED_PATHS", "abc")
+        cfg = self._config(tmp_path, CFG)
+        with inside_dir(tmp_path), pytest.raises(ConfigurationError, match="included_paths"):
+            get_configuration(cfg)
+
+    def test_non_utf8_config_file(self, tmp_path: Path) -> None:
+        """A config file that isn't UTF-8 is a configuration error."""
+        cfg = tmp_path / ".bumpversion.toml"
+        cfg.write_bytes(CFG.encode() + b"# \xff\n")
+        with inside_dir(tmp_path), pytest.raises(ConfigurationError, match="Unable to parse"):
+            get_configuration(cfg)
+
+    def test_non_utf8_config_file_is_still_discovered(self, tmp_path: Path) -> None:
+        """Discovery doesn't crash on a non-UTF-8 candidate; reading it reports the problem."""
+        cfg = tmp_path / ".bumpversion.toml"
+        cfg.write_bytes(CFG.encode() + b"# \xff\n")
+        with inside_dir(tmp_path):
+            assert find_config_file() == Path.cwd() / cfg.name
+
+    @pytest.mark.parametrize("line", ['parts = ""', "parts = []", 'files = ""', "files = {}", "files = []"])
+    def test_empty_parts_and_files_accepted(self, tmp_path: Path, line: str) -> None:
+        """Empty `parts` and `files` load as before."""
+        cfg = self._config(tmp_path, CFG + line + "\n")
+        with inside_dir(tmp_path):
+            assert get_configuration(cfg).files == []

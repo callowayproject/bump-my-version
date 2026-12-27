@@ -149,6 +149,7 @@
       cfg_file.write_text("this is [not toml", encoding="utf-8")
       assert find_config_file(cfg_file) == cfg_file
 
+
   def test_raises_configuration_error_for_malformed_toml(self, tmp_path: Path) -> None:
       """A malformed TOML file is reported with its path instead of being treated as absent."""
       cfg_file = tmp_path / "bump.toml"
@@ -156,6 +157,7 @@
       with pytest.raises(config.ConfigurationError) as excinfo:
           config.read_config_file(cfg_file)
       assert str(cfg_file) in str(excinfo.value)
+
 
   def test_reports_a_malformed_file_instead_of_a_missing_version(self, tmp_path: Path, runner) -> None:
       """The CLI reports the parse error rather than "Unable to determine the current version"."""

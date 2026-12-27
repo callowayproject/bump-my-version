@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from pydantic import ValidationError
+from pydantic_settings import SettingsError
+
 from bumpversion.config.files import get_pep621_info, read_config_file
 from bumpversion.config.models import Config
 from bumpversion.exceptions import ConfigurationError
@@ -68,8 +71,17 @@ def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) 
 
     Returns:
         The configuration
+
+    Raises:
+        ConfigurationError: If the configuration can't be read or is invalid, or the current version
+            can't be determined.
     """
-    from bumpversion.config.utils import get_all_file_configs, get_all_part_configs, resolve_file_paths
+    from bumpversion.config.utils import (
+        format_validation_error,
+        get_all_file_configs,
+        get_all_part_configs,
+        resolve_file_paths,
+    )
     from bumpversion.scm.models import SCMConfig, SCMInfo
 
     logger.info("Reading configuration")
@@ -78,16 +90,22 @@ def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) 
     parsed_config = read_config_file(config_file) if config_file else {}
     config_dict = set_config_defaults(parsed_config, **overrides)
 
-    # Set any missing version components
-    config_dict["parts"] = get_all_part_configs(config_dict)
+    try:
+        # Set any missing version components
+        config_dict["parts"] = get_all_part_configs(config_dict)
 
-    # Set any missing file configuration
-    config_dict["files"] = get_all_file_configs(config_dict)
-    resolve_file_paths(config_dict["files"], config_file)
+        # Set any missing file configuration
+        config_dict["files"] = get_all_file_configs(config_dict)
+        resolve_file_paths(config_dict["files"], config_file)
 
-    # Resolve the SCMInfo class for Pydantic's BaseSettings
-    Config.model_rebuild()
-    config = Config(**config_dict)  # type: ignore[arg-type]
+        # Resolve the SCMInfo class for Pydantic's BaseSettings
+        Config.model_rebuild()
+        config = Config(**config_dict)  # type: ignore[arg-type]
+    except ValidationError as exc:
+        msg = f"Invalid configuration: {format_validation_error(exc)}"
+        raise ConfigurationError(msg) from exc
+    except SettingsError as exc:  # an unparsable BUMPVERSION_* environment variable
+        raise ConfigurationError(f"Invalid configuration: {exc}") from exc
 
     # Get the PEP 621 project.version key from pyproject.toml, if possible
     config.pep621_info = get_pep621_info(config_file)
