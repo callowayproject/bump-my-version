@@ -1,5 +1,94 @@
 # Changelog
 
+## 1.9.0 (2026-12-27)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.9...1.9.0)
+
+### Fixes
+
+- Fix `check` false results and clean up after PR 484. [10bfe7c](https://github.com/callowayproject/bump-my-version/commit/10bfe7c006e721e578b5b4831a754be5b7ef1fc7)
+
+  - Files that bump filters skip no longer fail the check.
+  - A regex `replace` with back-references is now checked.
+  - Problems show a readable pattern instead of an escaped one.
+  - Rename `contains_version` to `check_version`, share its logic with `get_changed_contents`, and tidy the tests.
+
+- Fix the position get_nested_value errors report when a key repeats in the path. [3248b39](https://github.com/callowayproject/bump-my-version/commit/3248b39a5687eddc30fdd33a0cb5e6d6b0d111a6)
+
+  get_nested_value() located a missing key or a non-dictionary element with keys.index(key), which returns the first position of a key name, so a path such as tool.docs.version.version was reported at tool.docs. Use the position in the path, as set_nested_value() already does.
+
+- Fix lint warnings in check tests. [8bc7d8b](https://github.com/callowayproject/bump-my-version/commit/8bc7d8bcc13aecfa340c877c31612a24d852ed82)
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
+- Fix `check` passing a changelog whose `## 1.9.0` was not bumped. [258aec4](https://github.com/callowayproject/bump-my-version/commit/258aec4e133454cc76dccca3cf05a94ffaf549c9)
+
+  A version-less search is consumed by the bump, so the rendered replace is required instead. Files that cannot be checked are warned about, do_check is split per check and the tag is rendered as bump renders it.
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
+- Refactor the CLI setup and the new version context into shared helpers. [4071d96](https://github.com/callowayproject/bump-my-version/commit/4071d968b25b9eef2e307320a0296faf8148ac24)
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
+- Fix `check` failing on version-less search patterns after a bump. [ad508d2](https://github.com/callowayproject/bump-my-version/commit/ad508d2ccf808817950ef7fe9ec691dc538bc1c2)
+
+  A search like "## 1.9.0" says nothing about the version and a bump may replace it, so it is skipped.
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
+- Fix(config): report invalid config values instead of a pydantic traceback. [ffc7a5c](https://github.com/callowayproject/bump-my-version/commit/ffc7a5cd72c44e41203b126ebc47a6c11a0a0b66)
+
+  Wrap configuration model construction and raise ConfigurationError with
+  one-line field details when pydantic validation fails.
+
+### New
+
+- Add a module docstring to test_run_command. [5153c31](https://github.com/callowayproject/bump-my-version/commit/5153c3154722561d9199403e1943fc3405469556)
+
+- Add `check` subcommand to verify the version before a release. [91dfe07](https://github.com/callowayproject/bump-my-version/commit/91dfe077c2ef65544442d4af8c52b9aef70edb97)
+
+  Every configured file is searched as the next bump would search it; `--release-tag` also
+  compares the tag being released with `tag_name`. Fixes #403.
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
+### Other
+
+- Chore(deps-dev): bump vite from 8.3.5 to 8.4.6 in /docs. [787eeba](https://github.com/callowayproject/bump-my-version/commit/787eebab62d8b1f241409463a13168082b78dc09)
+
+  Bumps [vite](https://github.com/vitejs/vite/tree/HEAD/packages/vite) from 8.3.5 to 8.4.6.
+
+  - [Release notes](https://github.com/vitejs/vite/releases)
+  - [Changelog](https://github.com/vitejs/vite/blob/main/packages/vite/CHANGELOG.md)
+  - [Commits](https://github.com/vitejs/vite/commits/v8.4.6/packages/vite)
+
+  ______________________________________________________________________
+
+  **updated-dependencies:** - dependency-name: vite
+  dependency-version: 8.4.6
+  dependency-type: indirect
+
+  **signed-off-by:** dependabot[bot] <support@github.com>
+
+- Reject non-string glob_exclude entries and unrenderable calver_format. [0bfc971](https://github.com/callowayproject/bump-my-version/commit/0bfc971396ae8ddd42aa23ebed68082e6867ecc3)
+
+- Report remaining bad configuration input as ConfigurationError. [dcca452](https://github.com/callowayproject/bump-my-version/commit/dcca45276fd989006c8ef79f63fef7e36edb2499)
+
+  Follow-up to PR 489: wrong value types, unparsable environment variables,
+  non-UTF-8 files and unbuildable version parts no longer end in a traceback.
+  Errors name the failing files/parts entry.
+
+- Pass the system environment in hook subprocess tests. [9dd8ccb](https://github.com/callowayproject/bump-my-version/commit/9dd8ccb3cb8cc2cacc3b4973a559915c7c05e78a)
+
+- Run each test job on its matrix Python version. [ac98c44](https://github.com/callowayproject/bump-my-version/commit/ac98c44d910a4d57115c50907c2b8b7b4b6e94c0)
+
+### Updates
+
+- Change the assert in `do_check` to a typing cast. [6c20dda](https://github.com/callowayproject/bump-my-version/commit/6c20dda0aae6119f46f56ae1b683e0487655b5dd)
+
+  **co-authored-by:** Claude Opus 5.5 <noreply@anthropic.com>
+
 ## 1.8.9 (2026-12-27)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.8...1.8.9)

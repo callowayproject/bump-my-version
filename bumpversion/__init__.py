@@ -1,3 +1,3 @@
 """Top-level package for bump-my-version."""
 
-__version__ = "1.8.9"
+__version__ = "1.9.0"
