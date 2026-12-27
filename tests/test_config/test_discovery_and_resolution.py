@@ -4,9 +4,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 from wcmatch import glob
 
+from bumpversion import cli
 from bumpversion.config import get_configuration
 from bumpversion.config.files import find_config_file
 from bumpversion.config.files_legacy import update_ini_config_file
@@ -258,8 +258,31 @@ class TestCliPathsAndGaps:
         """Non string filename or glob rejected."""
         cfg = tmp_path / ".bumpversion.toml"
         cfg.write_text(CFG + f"[[tool.bumpversion.files]]\n{line}\n", encoding="utf-8")
-        with inside_dir(tmp_path), pytest.raises(ValidationError):
+        with inside_dir(tmp_path), pytest.raises(ConfigurationError, match="Invalid configuration"):
             get_configuration(cfg)
+
+    @pytest.mark.parametrize(
+        ("config", "field"),
+        [
+            pytest.param(CFG + "[[tool.bumpversion.files]]\nfilename = 1\n", "filename", id="file"),
+            pytest.param(CFG + '[tool.bumpversion.parts.patch]\nfirst_value = ["x"]\n', "first_value", id="part"),
+            pytest.param('[tool.bumpversion]\ncurrent_version = ["1.0.0"]\n', "current_version", id="core"),
+        ],
+    )
+    def test_invalid_config_value_is_reported_without_a_traceback(
+        self, tmp_path: Path, runner, config: str, field: str
+    ) -> None:
+        """Invalid model values are configuration errors, not Pydantic tracebacks."""
+        cfg = tmp_path / ".bumpversion.toml"
+        cfg.write_text(config, encoding="utf-8")
+        with inside_dir(tmp_path):
+            with pytest.raises(ConfigurationError, match=field):
+                get_configuration(cfg)
+            result = runner.invoke(cli.cli, ["show", "current_version", "--config-file", str(cfg)])
+        assert result.exit_code == 2
+        assert "Invalid configuration" in result.output
+        assert field in result.output
+        assert "Traceback" not in result.output
 
     def test_windows_and_posix_absolute_paths_not_rebased(self, tmp_path: Path) -> None:
         """Windows and posix absolute paths not rebased."""

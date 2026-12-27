@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from pydantic import ValidationError
+
 from bumpversion.config.files import get_pep621_info, read_config_file
 from bumpversion.config.models import Config
 from bumpversion.exceptions import ConfigurationError
@@ -58,6 +60,16 @@ def set_config_defaults(parsed_config: dict[str, Any], **overrides: Any) -> dict
     return config_dict
 
 
+def _format_validation_error(error: ValidationError) -> str:
+    """Format Pydantic validation errors as a single line."""
+    messages = []
+    for details in error.errors():
+        location = ".".join(str(part) for part in details["loc"])
+        message = details["msg"]
+        messages.append(f"{location}: {message}" if location else message)
+    return "; ".join(messages)
+
+
 def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) -> Config:
     """
     Return the configuration based on any configuration files and overrides.
@@ -78,16 +90,20 @@ def get_configuration(config_file: Optional[Pathlike] = None, **overrides: Any) 
     parsed_config = read_config_file(config_file) if config_file else {}
     config_dict = set_config_defaults(parsed_config, **overrides)
 
-    # Set any missing version components
-    config_dict["parts"] = get_all_part_configs(config_dict)
+    try:
+        # Set any missing version components
+        config_dict["parts"] = get_all_part_configs(config_dict)
 
-    # Set any missing file configuration
-    config_dict["files"] = get_all_file_configs(config_dict)
-    resolve_file_paths(config_dict["files"], config_file)
+        # Set any missing file configuration
+        config_dict["files"] = get_all_file_configs(config_dict)
+        resolve_file_paths(config_dict["files"], config_file)
 
-    # Resolve the SCMInfo class for Pydantic's BaseSettings
-    Config.model_rebuild()
-    config = Config(**config_dict)  # type: ignore[arg-type]
+        # Resolve the SCMInfo class for Pydantic's BaseSettings
+        Config.model_rebuild()
+        config = Config(**config_dict)  # type: ignore[arg-type]
+    except ValidationError as exc:
+        msg = f"Invalid configuration: {_format_validation_error(exc)}"
+        raise ConfigurationError(msg) from exc
 
     # Get the PEP 621 project.version key from pyproject.toml, if possible
     config.pep621_info = get_pep621_info(config_file)
