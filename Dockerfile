@@ -27,11 +27,11 @@ LABEL com.github.actions.name="Bump My Version" \
     com.github.actions.color="blue" \
     maintainer="@coordt" \
     org.opencontainers.image.authors="Calloway Project https://github.com/callowayproject" \
-    org.opencontainers.image.created=2026-12-27T15:17:55Z \
+    org.opencontainers.image.created=2026-12-27T20:42:54Z \
     org.opencontainers.image.url=https://github.com/callowayproject/bump-my-version \
     org.opencontainers.image.documentation=https://callowayproject.github.io/bump-my-version \
     org.opencontainers.image.source=https://github.com/callowayproject/bump-my-version \
-    org.opencontainers.image.version=1.9.0 \
+    org.opencontainers.image.version=1.9.1 \
     org.opencontainers.image.licenses=MIT
 
 # Add a non-root user and group

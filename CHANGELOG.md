@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.1 (2026-12-27)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.9.0...1.9.1)
+
+### Fixes
+
+- Fix finding current_version in the .cfg [bumpversion] section. [a6d4a2f](https://github.com/callowayproject/bump-my-version/commit/a6d4a2fd6335795b51b8151ad800f3ba23c412dc)
+
+  A '\[' in an earlier value (such as a parse regex with [a-z]) hid current_version, so the config kept the old version. The section is now matched line by line: indented headers, options and current_version are found, an indented [name] line stops the search only before the first option, and continuation lines like '\\t[skip ci]' are crossed.
+
 ## 1.9.0 (2026-12-27)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.8.9...1.9.0)
