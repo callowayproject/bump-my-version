@@ -9,12 +9,12 @@
     
     <link rel="preload stylesheet" href="/bump-my-version/assets/style.DT-Wh7qj.css" as="style">
     <link rel="preload stylesheet" href="/bump-my-version/assets/vp-icons.139f4833.css" as="style">
-    <script type="module" src="/bump-my-version/assets/chunks/metadata.7bc52c73.js"></script>
-    <script type="module" src="/bump-my-version/assets/app.DyV5nhcS.js"></script>
+    <script type="module" src="/bump-my-version/assets/chunks/metadata.482cbdc5.js"></script>
+    <script type="module" src="/bump-my-version/assets/app.DFwCpSJs.js"></script>
     <link rel="preload" href="/bump-my-version/assets/inter-roman-latin.BGqfVNJZ.woff2" as="font" type="font/woff2" crossorigin="">
     <link rel="modulepreload" href="/bump-my-version/assets/chunks/framework.BaEqNL_C.js">
-    <link rel="modulepreload" href="/bump-my-version/assets/chunks/theme.C3TE1Xfz.js">
-    <link rel="modulepreload" href="/bump-my-version/assets/CHANGELOG_index.md.BJLMDjyi.lean.js">
+    <link rel="modulepreload" href="/bump-my-version/assets/chunks/theme.DcgQbYAT.js">
+    <link rel="modulepreload" href="/bump-my-version/assets/CHANGELOG_index.md.Db3A5O7x.lean.js">
     <link rel="icon" href="/bump-my-version/bump-my-version-logo.svg">
     <script id="check-dark-mode">{let e=localStorage.getItem(`vitepress-theme-appearance`)||`auto`,t=window.matchMedia(`(prefers-color-scheme: dark)`).matches;(!e||e===`auto`?t:e===`dark`)&&document.documentElement.classList.add(`dark`)}</script>
     <script id="check-mac-os">document.documentElement.classList.toggle(`mac`,/Mac|iPhone|iPod|iPad/i.test(navigator.platform));</script>
@@ -51,6 +51,7 @@
 <span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    cfg_file.write_text(</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;this is [not toml&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">, </span><span style="--shiki-light:#c13617;--shiki-dark:#FFAB70;">encoding</span><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;utf-8&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)</span></span>
 <span class="line"><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">    assert</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> find_config_file(cfg_file) </span><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">==</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> cfg_file</span></span>
 <span class="line"></span>
+<span class="line"></span>
 <span class="line"><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">def</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;"> test_raises_configuration_error_for_malformed_toml</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(self, tmp_path: Path) -&gt; </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">None</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">:</span></span>
 <span class="line"><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">    &quot;&quot;&quot;A malformed TOML file is reported with its path instead of being treated as absent.&quot;&quot;&quot;</span></span>
 <span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    cfg_file </span><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> tmp_path </span><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">/</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;bump.toml&quot;</span></span>
@@ -58,6 +59,7 @@
 <span class="line"><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">    with</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> pytest.raises(config.ConfigurationError) </span><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">as</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> excinfo:</span></span>
 <span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">        config.read_config_file(cfg_file)</span></span>
 <span class="line"><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">    assert</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> str</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(cfg_file) </span><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">in</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> str</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(excinfo.value)</span></span>
+<span class="line"></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#c62739;--shiki-dark:#F97583;">def</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;"> test_reports_a_malformed_file_instead_of_a_missing_version</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(self, tmp_path: Path, runner) -&gt; </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">None</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">:</span></span>
 <span class="line"><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">    &quot;&quot;&quot;The CLI reports the parse error rather than &quot;Unable to determine the current version&quot;.&quot;&quot;&quot;</span></span>
