@@ -57,6 +57,16 @@ class TestFindConfigFile:
             with inside_dir(tmp_path):
                 assert find_config_file() is None
 
+        @pytest.mark.parametrize(
+            "cfg_file_name",
+            [".bumpversion.toml", ".bumpversion.cfg", "pyproject.toml"],
+        )
+        def test_invalid_utf8_file_does_not_raise(self, tmp_path: Path, cfg_file_name: str) -> None:
+            """Invalid UTF-8 discovery candidates are treated as no match."""
+            (tmp_path / cfg_file_name).write_bytes(b"\xff\xfe\x00bad\n")
+            with inside_dir(tmp_path):
+                assert find_config_file() is None
+
         def test_returns_path_to_existing_file_in_correct_order(self, tmp_path: Path) -> None:
             """If no explicit config file is passed, it returns the path to an existing expected file."""
             expected_order = list(CONFIG_FILE_SEARCH_ORDER)[:]  # make a copy so we can mutate it
@@ -177,6 +187,16 @@ class TestReadConfigFile:
                 config.read_config_file(cfg_file)
             assert str(cfg_file) in str(excinfo.value)
 
+        @pytest.mark.parametrize("filename", ["bump.toml", "bump.cfg"])
+        def test_raises_configuration_error_for_non_utf8_file(self, tmp_path: Path, filename: str) -> None:
+            """A config file that is not UTF-8 is reported with its path."""
+            cfg_file = tmp_path / filename
+            cfg_file.write_bytes(b"\xff\xfe\x00bad\n")
+            with pytest.raises(config.ConfigurationError) as excinfo:
+                config.read_config_file(cfg_file)
+            assert str(cfg_file) in str(excinfo.value)
+            assert "\n" not in str(excinfo.value)
+
         def test_reports_a_malformed_file_instead_of_a_missing_version(self, tmp_path: Path, runner) -> None:
             """The CLI reports the parse error rather than "Unable to determine the current version"."""
             cfg_file = tmp_path / "bump.toml"
@@ -186,6 +206,20 @@ class TestReadConfigFile:
             assert result.exit_code == 2
             assert "Unable to parse the configuration file" in result.output
             assert "Unable to determine the current version" not in result.output
+
+        @pytest.mark.parametrize("filename", ["bump.toml", "bump.cfg"])
+        def test_reports_a_non_utf8_file_without_a_traceback(
+            self, tmp_path: Path, runner: CliRunner, filename: str
+        ) -> None:
+            """A config file that is not UTF-8 is reported instead of producing a traceback."""
+            cfg_file = tmp_path / filename
+            cfg_file.write_bytes(b"\xff\xfe\x00bad\n")
+            with inside_dir(tmp_path):
+                result: Result = runner.invoke(cli.cli, ["show", "current_version", "--config-file", filename])
+            assert result.exit_code == 2
+            assert "Unable to parse the configuration file" in result.output
+            assert filename in result.output
+            assert "Traceback" not in result.output
 
         @pytest.mark.parametrize(
             ["filename", "contents"],

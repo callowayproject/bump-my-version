@@ -107,7 +107,7 @@ def _load_toml_mapping(path: Path) -> Dict[str, Any]:
 
     try:
         data = tomlkit.parse(path.read_text(encoding="utf-8")).unwrap()
-    except TOMLKitError:
+    except (TOMLKitError, UnicodeDecodeError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -115,7 +115,10 @@ def _load_toml_mapping(path: Path) -> Dict[str, Any]:
 def _has_bumpversion_config(path: Path) -> bool:
     """Does the file contain bump-my-version configuration?"""
     if path.suffix != ".toml":
-        return "bumpversion]" in path.read_text(encoding="utf-8")
+        try:
+            return "bumpversion]" in path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            return False
     tool = _load_toml_mapping(path).get("tool")
     return isinstance(tool, dict) and isinstance(tool.get("bumpversion"), dict)
 
@@ -154,7 +157,7 @@ def read_config_file(config_file: Optional[Pathlike] = None) -> Dict[str, Any]:
         print_warning("The .cfg file format is deprecated. Please use .toml instead.")
         try:
             return read_ini_file(config_path)
-        except configparser.Error as exc:
+        except (configparser.Error, UnicodeDecodeError) as exc:
             reason = " ".join(str(exc).split())  # configparser messages span several lines
             raise ConfigurationError(f"Unable to parse the configuration file {config_path}: {reason}") from exc
     elif config_path.suffix == ".toml":
@@ -180,7 +183,7 @@ def read_toml_file(file_path: Path) -> Dict[str, Any]:
     # Load the TOML file
     try:
         toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
-    except TOMLKitError as exc:
+    except (TOMLKitError, UnicodeDecodeError) as exc:
         raise ConfigurationError(f"Unable to parse the configuration file {file_path}: {exc}") from exc
 
     tool = toml_data.get("tool", {})
