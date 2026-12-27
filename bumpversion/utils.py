@@ -94,12 +94,14 @@ def get_nested_value(d: dict, path: str) -> Any:
     keys = path.split(".")
     current_element = d
 
-    for key in keys:
+    # Report the position in the path by index, so a key name repeated in the path
+    # (e.g. `tool.docs.version.version`) is not located at its first occurrence.
+    for i, key in enumerate(keys):
         if not isinstance(current_element, dict):
-            raise ValueError(f"Element at '{'.'.join(keys[: keys.index(key)])}' is not a dictionary")
+            raise ValueError(f"Element at '{'.'.join(keys[:i])}' is not a dictionary")
 
         if key not in current_element:
-            raise KeyError(f"Key '{key}' not found at '{'.'.join(keys[: keys.index(key)])}'")
+            raise KeyError(f"Key '{key}' not found at '{'.'.join(keys[:i])}'")
 
         current_element = current_element[key]
 
