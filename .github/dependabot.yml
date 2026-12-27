@@ -11,8 +11,7 @@ updates:
           - "*"  # Group all Actions updates into a single larger pull request
     schedule:
       interval: weekly
-
-  - package-ecosystem: docker
-    directory: /
+  - package-ecosystem: "pip"
+    directory: "/"
     schedule:
-      interval: "daily" # Update Docker tags daily
+      interval: "weekly"
