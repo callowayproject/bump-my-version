@@ -15,3 +15,4 @@ jobs:
     uses: callowayproject/.github/.github/workflows/docs-vitepress.yaml@main
     with:
       directory: docs
+      script: build
