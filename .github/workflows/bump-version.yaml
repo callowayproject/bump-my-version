@@ -1,0 +1,16 @@
+name: Bump the version on merge
+
+on:
+  # Not `pull_request: closed`: when that pull request comes from a fork, the workflow gets no secrets.
+  push:
+    branches: [master]
+
+jobs:
+  bump-version:
+    permissions:
+      actions: write # To start build-python.yaml on the new tag.
+      contents: read
+    uses: callowayproject/.github/.github/workflows/bump-version.yaml@main
+    secrets:
+      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

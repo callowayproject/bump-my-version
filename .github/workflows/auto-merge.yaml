@@ -1,0 +1,18 @@
+name: Auto-merge
+
+# The token can write, so never check out or run a pull request's code here.
+on:
+  pull_request:
+  status:  # pre-commit.ci reports its result as a commit status.
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+
+jobs:
+  auto-merge:
+    permissions:
+      checks: read
+      contents: write
+      pull-requests: write
+      statuses: read
+    uses: callowayproject/.github/.github/workflows/auto-merge.yaml@main

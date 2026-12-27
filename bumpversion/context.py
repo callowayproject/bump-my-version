@@ -80,6 +80,13 @@ def get_context(
     return ctx
 
 
+def get_new_version_context(config: "Config", current_version: "Version", new_version: "Version") -> ChainMap:
+    """Return the context for rendering messages and tags, with the serialized `new_version`, ex. for `tag_name`."""
+    ctx = get_context(config, current_version, new_version)
+    ctx["new_version"] = config.version_config.serialize(new_version, ctx)
+    return ctx
+
+
 def get_datetime_info(current_dt: datetime.datetime) -> dict:
     """Return the full structure of the given datetime for formatting."""
     # calver.org defines YY as the year minus 2000, so 2106 is 106, not 6

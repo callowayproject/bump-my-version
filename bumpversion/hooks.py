@@ -9,7 +9,7 @@ import sys
 from typing import Dict, List, Optional, Union
 
 from bumpversion.config.models import Config
-from bumpversion.context import get_context
+from bumpversion.context import get_context, get_new_version_context
 from bumpversion.exceptions import HookError
 from bumpversion.ui import get_indented_logger
 from bumpversion.versioning.models import Version
@@ -79,12 +79,10 @@ def version_env(version: Version, version_prefix: str) -> Dict[str, str]:
 
 def new_version_env(config: Config, current_version: Version, new_version: Version) -> Dict[str, str]:
     """Provide the environment dictionary for new_version serialized and tag name."""
-    ctx = get_context(config, current_version, new_version)
-    new_version_string = config.version_config.serialize(new_version, ctx)
-    ctx["new_version"] = new_version_string
+    ctx = get_new_version_context(config, current_version, new_version)
     new_version_tag = config.tag_name.format(**ctx)
     return {
-        f"{PREFIX}NEW_VERSION": new_version_string,
+        f"{PREFIX}NEW_VERSION": ctx["new_version"],
         f"{PREFIX}NEW_TAG": new_version_tag,
         f"{PREFIX}NEW_VERSION_TAG": new_version_tag,
     }

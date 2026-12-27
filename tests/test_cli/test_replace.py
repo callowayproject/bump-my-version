@@ -1,5 +1,6 @@
 """Tests for `bumpversion` package."""
 
+import importlib
 import shutil
 import traceback
 from pathlib import Path
@@ -8,6 +9,9 @@ from click.testing import Result
 
 from bumpversion import cli
 from tests.conftest import inside_dir
+
+# The commands package re-exports `replace`, hiding the submodule from `mock.patch` on Python 3.10.
+replace_module = importlib.import_module("bumpversion.commands.replace")
 
 TEST_REPLACE_CONFIG = {
     "tool": {
@@ -48,7 +52,7 @@ class TestReplaceCLI:
             config_path = tmp_path / "pyproject.toml"
             shutil.copy(toml_path, config_path)
 
-            mocked_modify_files = mocker.patch("bumpversion.commands.replace.modify_files")
+            mocked_modify_files = mocker.patch.object(replace_module, "modify_files")
             with inside_dir(tmp_path):
                 result: Result = runner.invoke(cli.cli, ["replace", "--new-version", "1.1.0"])
 
@@ -72,7 +76,7 @@ class TestReplaceCLI:
             config_path = git_repo / "pyproject.toml"
             shutil.copy(toml_path, config_path)
 
-            mocked_modify_files = mocker.patch("bumpversion.commands.replace.modify_files")
+            mocked_modify_files = mocker.patch.object(replace_module, "modify_files")
             with inside_dir(git_repo):
                 result: Result = runner.invoke(cli.cli, ["replace", "--no-configured-files", "VERSION"])
 
@@ -98,7 +102,7 @@ class TestReplaceCLI:
             config_path = tmp_path / "pyproject.toml"
             shutil.copy(toml_path, config_path)
 
-            mocked_modify_files = mocker.patch("bumpversion.commands.replace.modify_files")
+            mocked_modify_files = mocker.patch.object(replace_module, "modify_files")
             with inside_dir(tmp_path):
                 result: Result = runner.invoke(cli.cli, ["replace"])
 
@@ -124,7 +128,7 @@ class TestReplaceCLI:
             )
             tmp_path.joinpath("VERSION").write_text("0.0.1", encoding="utf-8")
 
-            mocked_modify_files = mocker.patch("bumpversion.commands.replace.modify_files")
+            mocked_modify_files = mocker.patch.object(replace_module, "modify_files")
             with inside_dir(tmp_path):
                 result: Result = runner.invoke(
                     cli.cli, ["replace", "--no-configured-files", "--new-version", "0.0.2", "VERSION"]
