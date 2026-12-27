@@ -6,7 +6,7 @@ from collections import defaultdict, deque
 from itertools import chain
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
 from bumpversion.exceptions import InvalidVersionPartError
 from bumpversion.utils import key_val_string
@@ -152,6 +152,23 @@ class VersionComponentSpec(BaseModel):
         if isinstance(data, dict) and data.get("calver_format") and "always_increment" not in data:
             data["always_increment"] = True
         return data
+
+    @field_validator("first_value", mode="wrap")
+    @classmethod
+    def report_first_value_once(cls, value: Any, handler: Callable[[Any], Any]) -> Any:
+        """Report one error for a bad value, instead of one per type in the union."""
+        try:
+            return handler(value)
+        except ValidationError as exc:
+            raise ValueError("Input should be a string or an integer") from exc
+
+    @model_validator(mode="after")
+    def check_values(self) -> VersionComponentSpec:
+        """Reject values the component can't be built from, such as a `first_value` missing from `values`."""
+        # A CalVer component takes its value from the date, so there is nothing to check.
+        if self.values or not self.calver_format:
+            self.create_component()
+        return self
 
     def create_component(self, value: Union[str, int, None] = None) -> VersionComponent:
         """Generate a version component from the configuration."""
