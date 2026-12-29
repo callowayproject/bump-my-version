@@ -314,3 +314,25 @@ def test_current_version_is_always_a_string(tmp_path: Path):
         cfg = config.get_configuration(cfg_path)
 
     assert cfg.current_version == "2"
+
+
+def test_read_ini_file_keeps_text_options_as_text(tmp_path: Path):
+    """Commas and number-like values in text options of a .cfg file are kept as written."""
+    config_path = tmp_path / ".bumpversion.cfg"
+    config_path.write_text(
+        "[bumpversion]\n"
+        "current_version = 1.10\n"
+        "tag_message = Release {new_version}, was {current_version}\n"
+        "\n"
+        "[bumpversion:file:version.py]\n"
+        'search = VERSION = ("{current_version}", "stable")\n'
+        'replace = VERSION = ("{new_version}", "stable")\n',
+        encoding="utf-8",
+    )
+
+    result = read_ini_file(config_path)
+
+    assert result["current_version"] == "1.10"
+    assert result["tag_message"] == "Release {new_version}, was {current_version}"
+    assert result["files"][0]["search"] == 'VERSION = ("{current_version}", "stable")'
+    assert result["files"][0]["replace"] == 'VERSION = ("{new_version}", "stable")'
