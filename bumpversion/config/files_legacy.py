@@ -14,6 +14,18 @@ logger = get_indented_logger(__name__)
 
 # Options whose value is text, so a comma, a number or `True` in it must not change its type.
 STRING_OPTIONS = {"current_version", "parse", "search", "replace", "message", "tag_name", "tag_message", "commit_args"}
+# Text options that can be unset with a literal `None`.
+NULLABLE_OPTIONS = {"tag_message", "commit_args"}
+
+
+def _convert_option(key: str, val: str) -> Any:
+    """Keep text options as written; guess the type of the others."""
+    from bumpversion import autocast
+
+    if key not in STRING_OPTIONS:
+        return autocast.autocast_value(val)
+    val = val.strip()
+    return None if key in NULLABLE_OPTIONS and val == "None" else val
 
 
 def read_ini_file(file_path: Path) -> Dict[str, Any]:
@@ -27,8 +39,6 @@ def read_ini_file(file_path: Path) -> Dict[str, Any]:
         dict: A dictionary of sections and their options.
     """
     import configparser
-
-    from bumpversion import autocast
 
     # Create a ConfigParser object and read the INI file
     config_parser = configparser.RawConfigParser()
@@ -47,10 +57,7 @@ def read_ini_file(file_path: Path) -> Dict[str, Any]:
 
         section_parts = section_name.split(":")
         num_parts = len(section_parts)
-        options = {
-            key: val.strip() if key in STRING_OPTIONS else autocast.autocast_value(val)
-            for key, val in config_parser.items(section_name)
-        }
+        options = {key: _convert_option(key, val) for key, val in config_parser.items(section_name)}
 
         if num_parts == 1:  # bumpversion section
             bumpversion_options.update(options)

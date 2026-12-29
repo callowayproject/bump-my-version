@@ -336,3 +336,14 @@ def test_read_ini_file_keeps_text_options_as_text(tmp_path: Path):
     assert result["tag_message"] == "Release {new_version}, was {current_version}"
     assert result["files"][0]["search"] == 'VERSION = ("{current_version}", "stable")'
     assert result["files"][0]["replace"] == 'VERSION = ("{new_version}", "stable")'
+
+
+def test_read_ini_file_reads_none_for_nullable_text_options(tmp_path: Path):
+    """A literal `None` still unsets `tag_message` and `commit_args`."""
+    config_path = tmp_path / ".bumpversion.cfg"
+    config_path.write_text("[bumpversion]\ntag_message = None\ncommit_args = None\n", encoding="utf-8")
+
+    result = read_ini_file(config_path)
+
+    assert result["tag_message"] is None
+    assert result["commit_args"] is None
