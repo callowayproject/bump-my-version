@@ -85,6 +85,11 @@ class NumericFunction(PartFunction):
             raise ValueError(f"The given first value {first_value} does not contain any digit")
 
         self.first_value = str(first_value or 0)
+        # The numeric part of the first value, which may itself be
+        # alphanumeric (ex. "v10b"): comparisons against it must use this,
+        # not ``int(self.first_value)``.
+        first_match = self.FIRST_NUMERIC.search(self.first_value)
+        self._first_numeric_value = int(first_match.group("number")) if first_match else 0
         self.optional_value = str(optional_value or self.first_value)
         self.independent = False
         self.always_increment = False
@@ -97,7 +102,7 @@ class NumericFunction(PartFunction):
 
         part_prefix, part_numeric, part_suffix = match.groups()
 
-        if int(part_numeric) < int(self.first_value):
+        if int(part_numeric) < self._first_numeric_value:
             raise ValueError(
                 f"The given value {value} is lower than the first value {self.first_value} and cannot be bumped."
             )
@@ -111,7 +116,7 @@ class NumericFunction(PartFunction):
         match = self.FIRST_NUMERIC.search(str(value))
         if not match:
             raise ValueError(f"The given value {value} does not contain any digit")
-        if int(match.group("number")) < int(self.first_value):
+        if int(match.group("number")) < self._first_numeric_value:
             raise ValueError(f"The given value {value} is lower than the first value {self.first_value}.")
 
 
