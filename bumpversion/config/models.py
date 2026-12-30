@@ -124,12 +124,16 @@ class Config(BaseSettings):
         if not filename:
             return
         filenames = [filename] if isinstance(filename, str) else filename
-        files = set(self.files)
+        # Keep the configured order: changes to the same file apply one after another,
+        # and a later change may search for what an earlier one wrote.
+        files = list(self.files)
         configured = {Path(key).resolve() for key in self.resolved_filemap}
         for name in filenames:
-            if Path(name).resolve() in configured:
+            resolved = Path(name).resolve()
+            if resolved in configured:
                 continue  # already configured under another spelling; don't process it twice
-            files.add(
+            configured.add(resolved)
+            files.append(
                 FileChange(
                     filename=name,
                     glob=None,
@@ -144,7 +148,7 @@ class Config(BaseSettings):
                     include_bumps=tuple(self.parts.keys()),
                 )
             )
-        self.files = list(files)
+        self.files = files
 
         self._resolved_filemap = None
 
