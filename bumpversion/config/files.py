@@ -107,7 +107,7 @@ def _load_toml_mapping(path: Path) -> Dict[str, Any]:
 
     try:
         # Discovery only sniffs candidates; `read_config_file` reports decoding errors.
-        data = tomlkit.parse(path.read_text(encoding="utf-8", errors="replace")).unwrap()
+        data = tomlkit.parse(path.read_text(encoding="utf-8-sig", errors="replace")).unwrap()
     except TOMLKitError:
         return {}
     return data if isinstance(data, dict) else {}
@@ -180,7 +180,7 @@ def read_toml_file(file_path: Path) -> Dict[str, Any]:
 
     # Load the TOML file
     try:
-        toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8")).unwrap()
+        toml_data = tomlkit.parse(file_path.read_text(encoding="utf-8-sig")).unwrap()
     except (TOMLKitError, UnicodeDecodeError) as exc:
         raise ConfigurationError(f"Unable to parse the configuration file {file_path}: {exc}") from exc
 

@@ -32,7 +32,7 @@ def read_ini_file(file_path: Path) -> Dict[str, Any]:  # ruff: ignore[complex-st
     if file_path.name == "setup.cfg":
         config_parser = configparser.ConfigParser()
 
-    config_parser.read(file_path)
+    config_parser.read(file_path, encoding="utf-8-sig")
 
     # Create an empty dictionary to hold the parsed sections and options
     bumpversion_options: Dict[str, Any] = {"files": [], "parts": {}}
@@ -99,7 +99,7 @@ def update_ini_config_file(
         dry_run: True if the update should be a dry run.
     """
     cfg_current_version_regex = re.compile(
-        "(?P<section_prefix>^[ \t]*\\[bumpversion]\n"
+        "(?P<section_prefix>^\ufeff?[ \t]*\\[bumpversion]\n"
         "(?:[ \t]*(?:[#;][^\n]*)?\n)*"
         "(?:[ \t]*[^\\s#;\\[][^\n]*\n(?:(?!\\[)[^\n]*\n)*?)??"
         "[ \t]*current_version\\s*=\\s*)"
