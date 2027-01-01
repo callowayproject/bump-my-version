@@ -17,6 +17,7 @@ from tests.conftest import inside_dir
     ],
 )
 def test_bump_keeps_byte_order_mark(tmp_path: Path, runner, filename: str, config: str):
+    """A bump keeps the byte order mark of the configuration file."""
     path = tmp_path / filename
     path.write_text(config, encoding="utf-8-sig")
 
