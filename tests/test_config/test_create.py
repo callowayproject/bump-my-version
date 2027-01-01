@@ -6,6 +6,7 @@ import pytest
 from tests.conftest import inside_dir
 from tomlkit import dumps
 
+from bumpversion import cli
 from bumpversion.config.create import create_configuration, get_defaults_from_dest
 from bumpversion.config import DEFAULTS
 
@@ -183,3 +184,17 @@ class TestCreateConfiguration:
 
         assert "current_version" not in destination_config["tool"]["bumpversion"]
         assert mocked_questionary.form.return_value.ask.call_count == 1
+
+
+def test_sample_config_keeps_byte_order_mark(tmp_path: Path, runner):
+    """Updating a pyproject.toml saved with a UTF-8 byte order mark keeps the mark."""
+    path = tmp_path / "pyproject.toml"
+    path.write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8-sig")
+
+    with inside_dir(tmp_path):
+        result = runner.invoke(cli.cli, ["sample-config", "--no-prompt", "--destination", "pyproject.toml"])
+
+    assert result.exit_code == 0, result.output
+    contents = path.read_text(encoding="utf-8")
+    assert contents.startswith("\ufeff[project]")
+    assert "[tool.bumpversion]" in contents

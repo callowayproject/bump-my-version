@@ -67,7 +67,7 @@ def get_defaults_from_dest(destination: str) -> Tuple[dict, TOMLDocument]:
 
     config = DEFAULTS.copy()
     if Path(destination).exists():
-        destination_config = parse(Path(destination).read_text(encoding="utf-8"))
+        destination_config = parse(Path(destination).read_text(encoding="utf-8-sig"))
     else:
         destination_config = document()
 
