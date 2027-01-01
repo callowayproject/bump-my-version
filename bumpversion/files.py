@@ -580,7 +580,9 @@ class DataFileUpdater:
         import tomlkit
 
         contents, newline = read_text_and_newline(self.path)
-        toml_data = tomlkit.parse(contents)
+        # tomlkit rejects a byte order mark, so set it aside and write it back.
+        bom = "\ufeff" if contents.startswith("\ufeff") else ""
+        toml_data = tomlkit.parse(contents[len(bom) :])
         value_before = get_nested_value(toml_data, self.file_change.key_path)
 
         # A `files` entry for this file may have written the new value already;
@@ -606,4 +608,4 @@ class DataFileUpdater:
 
         # Write the line endings the file already had, instead of the platform's default.
         with self.path.open("w", encoding="utf-8", newline=newline) as f:
-            f.write(tomlkit.dumps(toml_data))
+            f.write(bom + tomlkit.dumps(toml_data))
