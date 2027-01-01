@@ -12,8 +12,23 @@ from bumpversion.utils import read_text_and_newline
 
 logger = get_indented_logger(__name__)
 
+# Options whose value is text, so a comma, a number or `True` in it must not change its type.
+STRING_OPTIONS = {"current_version", "parse", "search", "replace", "message", "tag_name", "tag_message", "commit_args"}
+# Text options that can be unset with a literal `None`.
+NULLABLE_OPTIONS = {"tag_message", "commit_args"}
 
-def read_ini_file(file_path: Path) -> Dict[str, Any]:  # ruff: ignore[complex-structure]
+
+def _convert_option(key: str, val: str) -> Any:
+    """Keep text options as written; guess the type of the others."""
+    from bumpversion import autocast
+
+    if key not in STRING_OPTIONS:
+        return autocast.autocast_value(val)
+    val = val.strip()
+    return None if key in NULLABLE_OPTIONS and val == "None" else val
+
+
+def read_ini_file(file_path: Path) -> Dict[str, Any]:
     """
     Parse an INI file and return a dictionary of sections and their options.
 
@@ -24,8 +39,6 @@ def read_ini_file(file_path: Path) -> Dict[str, Any]:  # ruff: ignore[complex-st
         dict: A dictionary of sections and their options.
     """
     import configparser
-
-    from bumpversion import autocast
 
     # Create a ConfigParser object and read the INI file
     config_parser = configparser.RawConfigParser()
@@ -44,15 +57,11 @@ def read_ini_file(file_path: Path) -> Dict[str, Any]:  # ruff: ignore[complex-st
 
         section_parts = section_name.split(":")
         num_parts = len(section_parts)
-        options = {key: autocast.autocast_value(val) for key, val in config_parser.items(section_name)}
-        if "current_version" in options:
-            options["current_version"] = str(options["current_version"])
+        options = {key: _convert_option(key, val) for key, val in config_parser.items(section_name)}
 
         if num_parts == 1:  # bumpversion section
             bumpversion_options.update(options)
             serialize = bumpversion_options.get("serialize", [])
-            if "message" in bumpversion_options and isinstance(bumpversion_options["message"], list):
-                bumpversion_options["message"] = ",".join(bumpversion_options["message"])
             if not isinstance(serialize, list):
                 bumpversion_options["serialize"] = [serialize]
         elif num_parts > 1 and section_parts[1].startswith("file"):
@@ -60,20 +69,12 @@ def read_ini_file(file_path: Path) -> Dict[str, Any]:  # ruff: ignore[complex-st
                 "filename": section_parts[2],
             }
             file_options.update(options)
-            if "search" in file_options and isinstance(file_options["search"], list):
-                file_options["search"] = "\n".join(file_options["search"])
-            if "replace" in file_options and isinstance(file_options["replace"], list):
-                file_options["replace"] = "\n".join(file_options["replace"])
             bumpversion_options["files"].append(file_options)
         elif num_parts > 1 and section_parts[1].startswith("glob"):
             file_options = {
                 "glob": section_parts[2],
             }
             file_options.update(options)
-            if "search" in file_options and isinstance(file_options["search"], list):
-                file_options["search"] = "\n".join(file_options["search"])
-            if "replace" in file_options and isinstance(file_options["replace"], list):
-                file_options["replace"] = "\n".join(file_options["replace"])
             bumpversion_options["files"].append(file_options)
         elif num_parts > 1 and section_parts[1].startswith("part"):
             bumpversion_options["parts"][section_parts[2]] = options
