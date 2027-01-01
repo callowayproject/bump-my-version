@@ -72,6 +72,18 @@ class TestNumericFunction:
             with pytest.raises(ValueError):
                 func.bump("a")
 
+        def test_bump_with_alphanumeric_first_value(self):
+            """An alphanumeric first value is accepted at creation, so
+            bumping and validating against it must compare numeric parts
+            instead of crashing on ``int("v10b")``."""
+            func = NumericFunction(first_value="v10b")
+            assert func.bump("v10b") == "v11b"
+            func.validate("v10b")
+            with pytest.raises(ValueError, match="lower than the first value"):
+                func.bump("v9b")
+            with pytest.raises(ValueError, match="lower than the first value"):
+                func.validate("v9b")
+
 
 # ValuesFunction
 class TestValuesFunction:
