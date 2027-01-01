@@ -1,5 +1,6 @@
 """The ``sample-config`` CLI subcommand implementation."""
 
+import codecs
 from pathlib import Path
 
 import questionary
@@ -34,4 +35,7 @@ def sample_config(prompt: bool, destination: str) -> None:
     if destination == "stdout":
         print_info(dumps(destination_config))
     else:
-        Path(destination).write_text(dumps(destination_config), encoding="utf-8")
+        path = Path(destination)
+        # Keep the byte order mark that some Windows editors write.
+        has_bom = path.exists() and path.read_bytes().startswith(codecs.BOM_UTF8)
+        path.write_text(dumps(destination_config), encoding="utf-8-sig" if has_bom else "utf-8")
