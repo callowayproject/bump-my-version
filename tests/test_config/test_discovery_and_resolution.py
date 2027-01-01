@@ -170,6 +170,24 @@ class TestCliPathsAndGaps:
         # the CLI spelling of an already-configured file is not added again
         assert names == {(tmp_path / "pkg" / "a.py").as_posix()}
 
+    def test_adding_cli_files_keeps_configured_order(self, tmp_path: Path) -> None:
+        """Adding CLI files keeps the configured order, so chained changes to one file still chain."""
+        # Arrange: several changes to the same file, each searching for what the previous one wrote
+        searches = [f"step-{index} {{current_version}}" for index in range(8)]
+        files_toml = "".join(
+            f'[[tool.bumpversion.files]]\nfilename = "CHANGELOG.md"\nsearch = "{search}"\n' for search in searches
+        )
+        cfg = self._config(tmp_path, files_toml)
+
+        # Act
+        with inside_dir(tmp_path):
+            conf = get_configuration(cfg)
+            conf.add_files(["extra.txt", "extra.txt"])
+
+        # Assert: configured entries stay in order and the CLI file is added once, at the end
+        assert [file_cfg.search for file_cfg in conf.files] == [*searches, "{current_version}"]
+        assert [file_cfg.filename for file_cfg in conf.files_to_modify] == ["CHANGELOG.md"] * 8 + ["extra.txt"]
+
     def test_bang_filename_is_not_treated_as_negation(self, tmp_path: Path) -> None:
         """Bang filename is not treated as negation."""
         sub = make_repo(tmp_path)
