@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.9.2 (2027-01-01)
+
+[Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.9.1...1.9.2)
+
+### Fixes
+
+- Fix(config): keep configured file order when adding CLI files. [1e72a1f](https://github.com/callowayproject/bump-my-version/commit/1e72a1fc6dd4ff92e611acd5d65e64b924512d9e)
+
+- Fix NumericFunction with an alphanumeric first_value. [dc74b54](https://github.com/callowayproject/bump-my-version/commit/dc74b54bf97aa47723ef6e542c591ea353739394)
+
+- Fix NumericFunction with an alphanumeric first_value. [ba7475d](https://github.com/callowayproject/bump-my-version/commit/ba7475da10c90f1ae3f8c7e826a00fad4ccf6372)
+
+- Fix: read a literal None as unset for tag_message and commit_args. [a1caf1e](https://github.com/callowayproject/bump-my-version/commit/a1caf1e9532199a1f31e8da02ef57003d778d330)
+
+- Fix: keep text options in legacy .cfg files as written. [777b77b](https://github.com/callowayproject/bump-my-version/commit/777b77b8fd82b992689bb23c551b2919dba85d9b)
+
+  The legacy reader guessed a type for every option, so a comma turned
+  `search`, `replace`, `tag_message` or `parse` into a list and
+  `current_version = 1.10` became 1.1.
+
+### New
+
+- Add docstring to the byte order mark test. [675afae](https://github.com/callowayproject/bump-my-version/commit/675afae45910edaf6e3687fafc32082a78692c2e)
+
+### Other
+
+- Read configuration files that start with a UTF-8 byte order mark. [ee7a684](https://github.com/callowayproject/bump-my-version/commit/ee7a68427db0fe94528619eb8af4a73b3fae1ba9)
+
+- Keep the byte order mark when sample-config updates a file. [6ef81ef](https://github.com/callowayproject/bump-my-version/commit/6ef81ef8cd0ff7f391083fd02b9592cedd3d021b)
+
+  sample-config crashed on a pyproject.toml saved with a UTF-8 byte order mark. It now reads the file as utf-8-sig and writes the mark back.
+
 ## 1.9.1 (2026-12-27)
 
 [Compare the full difference.](https://github.com/callowayproject/bump-my-version/compare/1.9.0...1.9.1)
